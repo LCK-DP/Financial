@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://api.coingecko.com https://xaus.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://api.coingecko.com https://xaus.com https://*.workers.dev; form-action 'none'; base-uri 'none'">
 <meta name="theme-color" content="#EEF1F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101615" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -191,6 +191,39 @@ input:disabled{opacity:.55}
 .resetbox{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:.88rem;background:var(--surface)}
 body.masque :is(.num,.price,.pct,.pru,.u,.legend .p){filter:blur(8px);-webkit-user-select:none;user-select:none}
 body.masque .price{pointer-events:none}
+body[data-skin="sauge"]{
+  --bg:#E6EEE7;--surface:#F7FBF7;--fg:#18281D;--muted:#566B5B;--line:#C9D8CB;
+  --accent:#2E6B4E;--accent-fg:#FFFFFF;--gain:#17703F;--loss:#B3392C;--warn:#855700;
+  --c-pea:#3B7EA1;--c-cto:#8A6FB0;--c-crypto:#C97F14;--c-obl:#3F8F68;--c-nc:#C2566B;--c-or:#9A8420;color-scheme:light;
+}
+body[data-skin="lavande"]{
+  --bg:#EEEBF5;--surface:#FBFAFE;--fg:#221E31;--muted:#686180;--line:#D8D2E6;
+  --accent:#5B49A0;--accent-fg:#FFFFFF;--gain:#17744A;--loss:#B2372A;--warn:#855700;
+  --c-pea:#3B7EA1;--c-cto:#8A6FB0;--c-crypto:#C97F14;--c-obl:#4F9A74;--c-nc:#C2566B;--c-or:#9A8420;color-scheme:light;
+}
+body[data-skin="nuit"]{
+  --bg:#0B0F14;--surface:#131B24;--fg:#E8EDF2;--muted:#8B99A9;--line:#233143;
+  --accent:#7FB2FF;--accent-fg:#0B1A2E;--gain:#4CC68A;--loss:#F0806F;--warn:#E3B04B;
+  --c-pea:#5FA3C6;--c-cto:#AE95D4;--c-crypto:#EBA84A;--c-obl:#6FBF98;--c-nc:#DE7C90;--c-or:#CDB650;color-scheme:dark;
+}
+.set{display:flex;flex-direction:column;gap:10px}
+.set + .set{border-top:1px solid var(--line);padding-top:16px}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row2 label{flex:1 1 240px}
+.skins{display:flex;gap:8px;flex-wrap:wrap}
+.skin{
+  display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:.9rem;color:var(--fg);background:var(--surface);
+  border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 8px;cursor:pointer;min-height:38px;
+}
+.skin[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sw{width:20px;height:20px;border-radius:50%;border:1px solid rgba(128,128,128,.45);flex:none}
+.tablewrap{overflow-x:auto}
+.trtable{width:100%;min-width:720px;border-collapse:collapse;font-size:.88rem}
+.trtable th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:2px solid var(--fg)}
+.trtable td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.trtable input[type=text]{min-width:90px}
+.trtable select{min-width:140px}
+.trtable input[type=checkbox]{width:18px;min-height:0;accent-color:var(--accent)}
 @media (max-width:760px){
   .summary{grid-template-columns:1fr 1fr}
   .stat.main{grid-column:1/-1;padding-right:0}
@@ -250,8 +283,11 @@ body.masque .price{pointer-events:none}
       <button class="btn ghost" id="btnHide" type="button" aria-pressed="false">Masquer les montants</button>
       <button class="btn ghost" id="btnExport" type="button">Exporter</button>
       <button class="btn ghost" id="btnImport" type="button">Importer</button>
+      <button class="btn ghost" id="btnTR" type="button">Import Trade Republic</button>
+      <button class="btn ghost" id="btnSettings" type="button">Réglages</button>
       <button class="btn ghost" id="btnLock" type="button">Verrouiller</button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <input type="file" id="trFile" accept=".csv,text/csv,text/plain" hidden>
     </div>
   </header>
 
@@ -260,7 +296,53 @@ body.masque .price{pointer-events:none}
     <span>Exemple : ces lignes sont fictives et rien n'est enregistré.</span>
     <button class="btn small primary" id="btnLeaveDemo" type="button">Commencer avec mes données</button>
   </div>
+  <div id="backupBar" class="notice" hidden></div>
   <div id="importBar" class="notice" hidden></div>
+
+  <section id="settings" class="form" hidden aria-label="Réglages">
+    <div class="toolbar"><h3>Réglages</h3><button class="btn small" id="btnSettingsClose" type="button">Fermer</button></div>
+    <div class="set">
+      <h2>Apparence</h2>
+      <div class="skins" id="skins" role="group" aria-label="Thème"></div>
+    </div>
+    <div class="set">
+      <h2>Cours des ETF et des actions</h2>
+      <p class="hint">Collez ici l'adresse de votre relais Cloudflare. Il lit les cours (Yahoo Finance) et les convertit en euros. Ensuite, indiquez l'ISIN ou le ticker de chaque ligne et laissez « Cours automatique » coché.</p>
+      <div class="row2">
+        <label for="relayUrl">Adresse du relais<input id="relayUrl" type="url" placeholder="https://cours.votre-compte.workers.dev" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <button class="btn" id="btnRelaySave" type="button">Enregistrer</button>
+        <button class="btn ghost" id="btnRelayTest" type="button">Tester</button>
+      </div>
+      <p class="hint" id="relayMsg" role="status"></p>
+    </div>
+    <div class="set">
+      <h2>Code d'accès</h2>
+      <div class="grid">
+        <label for="cOld">Code actuel<input id="cOld" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false"></label>
+        <label for="cNew">Nouveau code<input id="cNew" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false"></label>
+        <label for="cNew2">Confirmez le nouveau code<input id="cNew2" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false"></label>
+      </div>
+      <div class="actions"><button class="btn" id="btnCodeSave" type="button">Changer le code</button></div>
+      <p class="hint" id="codeMsg" role="status"></p>
+    </div>
+  </section>
+
+  <section id="trPanel" class="form" hidden aria-label="Import Trade Republic">
+    <h3>Import Trade Republic</h3>
+    <p class="hint" id="trInfo"></p>
+    <div class="tablewrap">
+      <table class="trtable">
+        <thead><tr><th></th><th>Titre</th><th>Enveloppe</th><th>Quantité</th><th>Investi (€)</th><th>Remarque</th></tr></thead>
+        <tbody id="trBody"></tbody>
+      </table>
+    </div>
+    <label class="check" for="trMerge"><input id="trMerge" type="checkbox" checked><span>Mettre à jour les lignes déjà présentes (même ISIN ou symbole) au lieu d'en ajouter</span></label>
+    <p class="err" id="trErr" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn primary" id="trGo" type="button">Importer la sélection</button>
+      <button class="btn" id="trCancel" type="button">Annuler</button>
+    </div>
+  </section>
 
   <section class="summary" aria-label="Résumé du portefeuille">
     <div class="stat main"><span class="lbl">Valeur totale</span><strong class="big num" id="tVal">0 €</strong></div>
@@ -314,7 +396,7 @@ body.masque .price{pointer-events:none}
 
   <footer class="foot">
     <p>Vos données sont chiffrées avec votre code et restent uniquement sur cet appareil. Pour les retrouver sur un autre appareil : Exporter ici, puis Importer là-bas avec le même code. Le site se verrouille après 5 minutes sans activité.</p>
-    <p>Cours crypto : <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a>. Cours de l'or : <a href="https://xaus.com/" target="_blank" rel="noopener">xaus.com</a>, cours spot. Les pièces et lingots sont valorisés au poids d'or fin, plus la prime que vous indiquez.</p>
+    <p>Cours crypto : <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a>. Cours de l'or : <a href="https://xaus.com/" target="_blank" rel="noopener">xaus.com</a>, cours spot. Les pièces et lingots sont valorisés au poids d'or fin, plus la prime que vous indiquez. Cours des ETF et actions : Yahoo Finance, via votre relais (source non officielle, parfois différée).</p>
   </footer>
 </div>
 <div id="toast" aria-live="polite"></div>
@@ -324,8 +406,8 @@ body.masque .price{pointer-events:none}
 'use strict';
 
 var ENV={
-  pea:{label:'PEA',unit:'parts',auto:false,hint:'Quantité de parts ou de titres. Mettez le cours à jour à la main dans la liste.'},
-  cto:{label:'Compte-titres',unit:'titres',auto:false,hint:'Quantité de titres. Pour une action cotée en devise étrangère, convertissez le cours en € du jour.'},
+  pea:{label:'PEA',unit:'parts',auto:true,hint:'Quantité de parts ou de titres. Pour le cours automatique, indiquez l\'ISIN ou le ticker (ex. CW8.PA) et configurez le relais dans Réglages ; sinon mettez le cours à jour à la main.'},
+  cto:{label:'Compte-titres',unit:'titres',auto:true,hint:'Quantité de titres. Pour le cours automatique, indiquez l\'ISIN ou le ticker et configurez le relais dans Réglages : les cours en devise étrangère sont convertis en euros. Sinon mettez le cours à jour à la main.'},
   crypto:{label:'Crypto',unit:'unités',auto:true,hint:'Quantité en unités, décimales acceptées (par exemple 0,015). Le cours automatique est celui de CoinGecko en euros.'},
   obl:{label:'Obligations',unit:'titres',auto:false,hint:'Cours en € par titre : nominal × cours en %. Un nominal de 1 000 € coté 98,5 % vaut 985 €.'},
   nc:{label:'Non coté',unit:'parts',auto:false,hint:'Pas de cours public : saisissez la dernière valorisation connue par part et mettez-la à jour à chaque relevé.'},
@@ -347,11 +429,12 @@ function coinOf(k){return GOLD_COINS.filter(function(c){return c.k===k})[0]||GOL
 var GOLD_HINT={
   piece:'Valorisée au cours de l\'or × poids d\'or fin de la pièce. Les pièces se négocient souvent avec une prime qui varie selon la pièce et le vendeur : indiquez-la si vous voulez en tenir compte.',
   bar:'Saisissez le poids d\'or fin en grammes (poids × titre : un lingot de 100 g à 999,9 ‰ fait 99,99 g). Valorisé au cours de l\'or.',
-  etf:'Parts d\'ETF ou d\'ETC adossé à l\'or : pas de cours automatique, mettez le cours à jour à la main dans la liste.'
+  etf:'Parts d\'ETF ou d\'ETC adossé à l\'or. Pour le cours automatique, indiquez l\'ISIN ou le ticker et configurez le relais dans Réglages ; sinon mettez le cours à jour à la main.'
 };
 var COINS={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',XRP:'ripple',ADA:'cardano',DOGE:'dogecoin',DOT:'polkadot',LTC:'litecoin',BNB:'binancecoin',AVAX:'avalanche-2',LINK:'chainlink',USDT:'tether',USDC:'usd-coin',TRX:'tron',XLM:'stellar',ATOM:'cosmos',POL:'polygon-ecosystem-token',MATIC:'matic-network'};
 var OZ_G=31.1034768;
 var LS_VAULT='portefeuille.coffre.v3',LS_TRY='portefeuille.essais',LS_HIDE='portefeuille.masque';
+var LS_SKIN='portefeuille.theme',LS_RELAY='portefeuille.relais',LS_EXPORT='portefeuille.export',LS_BASE='portefeuille.export.base',LS_SNOOZE='portefeuille.export.snooze';
 var ITER=600000,IDLE_MS=5*60*1000,AWAY_MS=60*1000;
 var REFRESH_MS=5*60*1000;
 
@@ -406,6 +489,18 @@ function ageDays(iso){
 function newId(){return 'p_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function coinId(ref){var r=String(ref||'').trim();return COINS[r.toUpperCase()]||r.toLowerCase()}
 function isAutoEnv(k){return !!(ENV[k]&&ENV[k].auto)}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function getRelay(){return (lsGet(LS_RELAY)||'').replace(/\/+$/,'')}
+function autoKind(p){
+  if(p.env==='crypto')return 'crypto';
+  if(p.env==='or'&&p.goldKind!=='etf')return 'gold';
+  return 'quote';
+}
+function defaultAuto(env,goldKind){
+  if(env==='crypto')return true;
+  if(env==='or'&&goldKind!=='etf')return true;
+  return !!getRelay();
+}
 
 /* ---------- state ---------- */
 var positions=[],mode='real',filter='all';
@@ -515,6 +610,8 @@ function showLock(){
   unlocked=false;key=null;secret=null;vaultSalt=null;positions=[];
   pendingImport=null;editingId=null;confirmId=null;mode='real';filter='all';fails={};
   clearTimeout(idleTimer);
+  $('settings').hidden=true;$('trPanel').hidden=true;trRows=[];trCtl=[];$('trBody').replaceChildren();
+  ['cOld','cNew','cNew2','relayUrl'].forEach(function(i){$(i).value=''});
   $('pf').hidden=true;
   ['fName','fRef','fQty','fCost','fPrice'].forEach(function(i){$(i).value=''});
   render();
@@ -541,6 +638,7 @@ function showLock(){
 }
 function enter(){
   unlocked=true;busy(false);
+  if(!lsGet(LS_BASE)){try{localStorage.setItem(LS_BASE,new Date().toISOString())}catch(e){}}
   $('lockCode').value='';$('lockCode2').value='';
   $('lock').hidden=true;$('app').hidden=false;
   mode='real';
@@ -639,6 +737,11 @@ function getGold(){
     return v;
   });
 }
+function getQuotes(refs){
+  var relay=getRelay();
+  if(!relay)return Promise.reject(new Error('relais non configuré'));
+  return fetchJson(relay+'/quotes?symbols='+encodeURIComponent(refs.join(',')),15000).then(function(j){return (j&&j.quotes)||{}});
+}
 function refresh(manual){
   if(refreshing||mode==='demo'||!unlocked)return;
   var autos=positions.filter(function(p){return p.auto&&isAutoEnv(p.env)});
@@ -649,30 +752,39 @@ function refresh(manual){
   refreshing=true;
   $('btnRefresh').disabled=true;
   setStatus('Mise à jour des cours…');
-  var ids=[],hasGold=false;
+  var ids=[],hasGold=false,refs=[];
   autos.forEach(function(p){
-    if(p.env==='or')hasGold=true;
-    else{var id=coinId(p.ref);if(id&&ids.indexOf(id)<0)ids.push(id)}
+    var k=autoKind(p);
+    if(k==='gold')hasGold=true;
+    else if(k==='crypto'){var id=coinId(p.ref);if(id&&ids.indexOf(id)<0)ids.push(id)}
+    else if(p.ref&&refs.indexOf(p.ref)<0)refs.push(p.ref);
   });
   if(hasGold&&ids.indexOf('pax-gold')<0)ids.push('pax-gold');
-  var crypto=getCrypto(ids).then(function(r){return {ok:true,r:r}},function(e){return {ok:false,e:e}});
-  var gold=hasGold?getGold().then(function(v){return {ok:true,v:v}},function(e){return {ok:false,e:e}}):Promise.resolve(null);
-  Promise.all([crypto,gold]).then(function(res){
+  var cryptoP=getCrypto(ids).then(function(r){return {ok:true,r:r}},function(e){return {ok:false,e:e}});
+  var goldP=hasGold?getGold().then(function(v){return {ok:true,v:v}},function(e){return {ok:false,e:e}}):Promise.resolve(null);
+  var quoteP=refs.length?getQuotes(refs).then(function(r){return {ok:true,r:r}},function(e){return {ok:false,e:e}}):Promise.resolve(null);
+  Promise.all([cryptoP,goldP,quoteP]).then(function(res){
     if(!unlocked){refreshing=false;$('btnRefresh').disabled=false;return}
-    var c=res[0],g=res[1],goldPrice=null;
+    var c=res[0],g=res[1],q=res[2],goldPrice=null;
     if(g&&g.ok)goldPrice=g.v;
     else if(c.ok&&c.r['pax-gold'])goldPrice=c.r['pax-gold']/OZ_G;
     var iso=new Date().toISOString(),updated=0,missing=0;
     fails={};
     autos.forEach(function(p){
-      var v=null;
-      if(p.env==='or')v=goldPrice?goldPrice*(p.fineG>0?p.fineG:1)*(1+(p.premium||0)/100):null;
-      else if(c.ok)v=c.r[coinId(p.ref)]||null;
-      if(v>0){p.price=v;p.priceAt=iso;updated++}
+      var k=autoKind(p),v=null,at=iso,why='cours indisponible';
+      if(k==='gold')v=goldPrice?goldPrice*(p.fineG>0?p.fineG:1)*(1+(p.premium||0)/100):null;
+      else if(k==='crypto'){
+        if(c.ok){v=c.r[coinId(p.ref)]||null;if(!v)why='référence introuvable'}
+      }else if(!p.ref)why='référence manquante';
+      else if(!getRelay())why='relais non configuré';
+      else if(q&&!q.ok)why='relais injoignable';
       else{
-        missing++;
-        fails[p.id]=(p.env==='crypto'&&c.ok)?'référence introuvable':'cours indisponible';
+        var r=q&&q.r[p.ref];
+        if(r&&r.ok&&r.price>0){v=r.price;if(r.asOf)at=r.asOf}
+        else why=(r&&r.error)||'symbole introuvable';
       }
+      if(v>0){p.price=v;p.priceAt=at;updated++}
+      else{missing++;fails[p.id]=why}
     });
     refreshing=false;
     $('btnRefresh').disabled=false;
@@ -693,6 +805,7 @@ function render(){
   $('btnAdd').hidden=demo;
   $('tools').hidden=demo;
   renderNotice();
+  renderBackup();
   renderImportBar();
   renderSummary();
   renderAlloc();
@@ -767,12 +880,13 @@ function renderRows(){
 }
 function priceCell(p,editable,auto){
   var price=unitPrice(p),cap,stale=false;
+  var kind=autoKind(p),tag=kind==='gold'?'cours de l\'or':'auto';
   if(auto){
     if(fails[p.id]){cap=fails[p.id];stale=true}
-    else if(!p.priceAt)cap=(p.env==='or'?'cours de l\'or':'auto')+' · en attente';
+    else if(!p.priceAt)cap=tag+' · en attente';
     else{
-      cap=(p.env==='or'?'cours de l\'or':'auto')+' · '+(isToday(p.priceAt)?hhmm(new Date(p.priceAt)):dayMonth(p.priceAt));
-      stale=ageDays(p.priceAt)>1;
+      cap=tag+' · '+(isToday(p.priceAt)?hhmm(new Date(p.priceAt)):dayMonth(p.priceAt));
+      stale=ageDays(p.priceAt)>(kind==='quote'?5:1);
     }
   }else{
     cap=!p.priceAt?'montant investi ÷ quantité':(isToday(p.priceAt)?'mis à jour aujourd\'hui':'au '+dayMonth(p.priceAt));
@@ -845,21 +959,25 @@ function goldState(){
 function syncForm(){
   var k=$('fEnv').value,e=ENV[k]||ENV.cto,gold=k==='or',gs=goldState();
   var physique=gold&&gs.kind==='physique';
-  var autoOk=k==='crypto'||physique;
+  var autoOk=!!e.auto;
+  var quote=autoOk&&k!=='crypto'&&!physique;
   var unit=e.unit,hint=e.hint;
   if(gold){
     unit=physique?(gs.piece?'pièces':'g d\'or fin'):'parts';
     hint=physique?(gs.piece?GOLD_HINT.piece:GOLD_HINT.bar):GOLD_HINT.etf;
   }
+  var auto=autoOk&&$('fAuto').checked;
+  if(quote&&auto&&!getRelay())hint+=' Le relais n\'est pas encore configuré : ouvrez Réglages.';
   $('goldWrap').hidden=!gold;
   $('coinWrap').hidden=!physique;
   $('premWrap').hidden=!physique;
   $('lQty').textContent=gold&&physique&&gs.piece?'Nombre de pièces':'Quantité ('+unit+')';
-  $('lRef').textContent=k==='crypto'?'Symbole ou identifiant CoinGecko (ex. BTC)':'Référence (ISIN ou ticker, facultatif)';
+  $('lRef').textContent=k==='crypto'?'Symbole ou identifiant CoinGecko (ex. BTC)'
+    :quote?'ISIN ou ticker (ex. IE00B4L5Y983 ou CW8.PA)'+(auto?', obligatoire pour le cours automatique':'')
+    :'Référence (ISIN ou ticker, facultatif)';
   $('refWrap').hidden=physique;
   $('autoRow').hidden=!autoOk;
   $('lAuto').textContent=physique?'Valoriser au cours de l\'or':'Cours automatique';
-  var auto=autoOk&&$('fAuto').checked;
   $('fPrice').disabled=auto;
   $('fPrice').placeholder=auto?'Automatique':'Vide : montant investi ÷ quantité';
   $('fHint').textContent=hint;
@@ -875,7 +993,7 @@ function openForm(id){
   $('fQty').value=p?fmtIn(p.qty):'';
   $('fCost').value=p?fmtIn(p.cost):'';
   $('fPrice').value=p&&!(p.auto&&ENV[p.env].auto)?fmtIn(p.price):'';
-  $('fAuto').checked=p?!!p.auto:true;
+  $('fAuto').checked=p?!!p.auto:defaultAuto($('fEnv').value,'physique');
   $('fGold').value=p&&p.env==='or'?(p.goldKind||'physique'):'physique';
   $('fCoin').value=p&&p.env==='or'?(p.coin||'lingot_g'):'napo20';
   $('fPrem').value=p&&p.premium?fmtIn(p.premium):'';
@@ -902,7 +1020,7 @@ function onSubmit(ev){
   if(!name&&physique)name=gs.piece?coinOf(gs.coin).label:'Lingot d\'or';
   var qty=parseNum($('fQty').value),cost=parseNum($('fCost').value);
   var priceRaw=$('fPrice').value.trim();
-  var auto=!!((env==='crypto'||physique)&&$('fAuto').checked);
+  var auto=!!(e.auto&&$('fAuto').checked);
   if(!name)return formError('Indiquez le nom de la position.');
   var prem=0;
   if(physique&&$('fPrem').value.trim()!==''){
@@ -911,6 +1029,7 @@ function onSubmit(ev){
   }
   if(qty==null||qty<=0)return formError('La quantité doit être un nombre supérieur à 0.');
   if(cost==null||cost<0)return formError('Le montant investi doit être un nombre positif (0 si la position a été offerte).');
+  if(auto&&!physique&&env!=='crypto'&&!ref)return formError('Indiquez l\'ISIN ou le ticker pour le cours automatique, ou décochez « Cours automatique ».');
   if(auto&&env==='crypto'&&!ref)return formError('Indiquez le symbole (BTC, ETH…) ou l\'identifiant CoinGecko, ou décochez « Cours automatique ».');
   var old=editingId?positions.find(function(x){return x.id===editingId}):null;
   var price,priceAt;
@@ -942,6 +1061,8 @@ function onExport(){
     var a=h('a',{href:url,download:'portefeuille-chiffre-'+today()+'.json'});
     document.body.append(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(url)},3000);
+    try{localStorage.setItem(LS_EXPORT,new Date().toISOString())}catch(e){}
+    renderBackup();
     toast('Copie chiffrée exportée.');
   },function(){toast('Export impossible.')});
 }
@@ -1009,13 +1130,250 @@ function doImport(replace){
   refresh(true);
 }
 
+/* ---------- settings ---------- */
+var SKINS=[
+  {k:'auto',label:'Encre',bg:'#EEF1F0',ac:'#1F3A5F'},
+  {k:'sauge',label:'Sauge',bg:'#E6EEE7',ac:'#2E6B4E'},
+  {k:'lavande',label:'Lavande',bg:'#EEEBF5',ac:'#5B49A0'},
+  {k:'nuit',label:'Nuit',bg:'#0B0F14',ac:'#7FB2FF'}
+];
+function getSkin(){var k=lsGet(LS_SKIN)||'auto';return SKINS.some(function(s){return s.k===k})?k:'auto'}
+function applySkin(k){
+  if(k==='auto')document.body.removeAttribute('data-skin');else document.body.setAttribute('data-skin',k);
+  try{localStorage.setItem(LS_SKIN,k)}catch(e){}
+  renderSkins(k);
+}
+function renderSkins(cur){
+  var box=$('skins');
+  box.replaceChildren();
+  SKINS.forEach(function(s){
+    box.append(h('button',{type:'button',class:'skin','aria-pressed':String(cur===s.k),onclick:function(){applySkin(s.k)}},
+      h('span',{class:'sw',style:{background:'linear-gradient(135deg,'+s.bg+' 50%,'+s.ac+' 50%)'}}),s.label));
+  });
+}
+function toggleSettings(){
+  var box=$('settings');
+  box.hidden=!box.hidden;
+  if(box.hidden)return;
+  $('trPanel').hidden=true;
+  $('relayUrl').value=getRelay();
+  $('relayMsg').textContent='';$('codeMsg').textContent='';
+  ['cOld','cNew','cNew2'].forEach(function(i){$(i).value=''});
+  renderSkins(getSkin());
+  box.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function relayMsg(t,bad){var m=$('relayMsg');m.textContent=t;m.className='hint'+(bad?' err':'')}
+function codeMsg(t,bad){var m=$('codeMsg');m.textContent=t;m.className='hint'+(bad?' err':'')}
+function validRelay(u){return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/i.test(u)}
+function saveRelay(){
+  var u=$('relayUrl').value.trim().replace(/\/+$/,'');
+  if(u&&!validRelay(u))return relayMsg('Adresse attendue : https://nom.compte.workers.dev',true);
+  try{if(u)localStorage.setItem(LS_RELAY,u);else localStorage.removeItem(LS_RELAY)}catch(e){}
+  relayMsg(u?'Adresse enregistrée.':'Relais retiré : les cours des ETF et actions restent à la main.');
+  syncForm();
+  if(u)refresh(true);
+}
+function testRelay(){
+  var u=$('relayUrl').value.trim().replace(/\/+$/,'');
+  if(!validRelay(u))return relayMsg('Saisissez d\'abord l\'adresse du relais (https://nom.compte.workers.dev).',true);
+  relayMsg('Test en cours…');
+  fetchJson(u+'/quotes?symbols=MC.PA',15000).then(function(j){
+    var q=j&&j.quotes&&j.quotes['MC.PA'];
+    if(q&&q.ok&&q.price>0)relayMsg('Test réussi : MC.PA cote '+fmtUnit(q.price)+'.');
+    else relayMsg('Le relais répond, mais la source de cours ne donne rien'+(q&&q.error?' ('+q.error+')':'')+'.',true);
+  },function(e){
+    relayMsg('Relais injoignable ('+((e&&e.message)||'erreur')+'). Vérifiez l\'adresse et l\'origine autorisée dans le code du relais.',true);
+  });
+}
+function changeCode(){
+  var oldC=$('cOld').value,n1=$('cNew').value,n2=$('cNew2').value;
+  if(oldC!==secret)return codeMsg('Le code actuel est incorrect.',true);
+  if(n1.length<6)return codeMsg('Le nouveau code doit faire au moins 6 caractères.',true);
+  if(n1!==n2)return codeMsg('Les deux nouveaux codes ne correspondent pas.',true);
+  if(n1===oldC)return codeMsg('Le nouveau code est identique à l\'ancien.',true);
+  codeMsg('Changement en cours…');
+  var salt=crypto.getRandomValues(new Uint8Array(16)),saltB=b64(salt);
+  deriveKey(n1,salt).then(function(k){
+    return seal(k,{version:3,positions:JSON.parse(JSON.stringify(positions))}).then(function(rec){
+      localStorage.setItem(LS_VAULT,JSON.stringify({v:3,salt:saltB,iv:rec.iv,data:rec.data}));
+      key=k;secret=n1;vaultSalt=saltB;
+    });
+  }).then(function(){
+    ['cOld','cNew','cNew2'].forEach(function(i){$(i).value=''});
+    codeMsg('Code changé. Les copies exportées avant ce changement restent liées à l\'ancien code.');
+  },function(){codeMsg('Changement impossible : le navigateur refuse d\'enregistrer.',true)});
+}
+
+/* ---------- backup reminder ---------- */
+function renderBackup(){
+  var b=$('backupBar');
+  b.replaceChildren();
+  var show=false;
+  if(unlocked&&mode==='real'&&positions.length){
+    var ref=lsGet(LS_EXPORT)||lsGet(LS_BASE);
+    show=!!ref&&ageDays(ref)>30&&Date.now()>Number(lsGet(LS_SNOOZE)||0);
+  }
+  b.hidden=!show;
+  if(!show)return;
+  b.append(
+    h('span',{},'Aucune copie exportée depuis plus de 30 jours. Une copie vous protège d\'un code oublié ou d\'un appareil perdu.'),
+    h('span',{class:'actions'},
+      h('button',{class:'btn small primary',type:'button',onclick:onExport},'Exporter maintenant'),
+      h('button',{class:'btn small',type:'button',onclick:function(){
+        try{localStorage.setItem(LS_SNOOZE,String(Date.now()+7*864e5))}catch(e){}
+        renderBackup();
+      }},'Plus tard'))
+  );
+}
+
+/* ---------- Trade Republic import ---------- */
+var trRows=[],trCtl=[];
+var TR_ENVS=[{k:'pea',label:'PEA'},{k:'cto',label:'Compte-titres'},{k:'crypto',label:'Crypto'},{k:'obl',label:'Obligations'},{k:'or-etf',label:'Or (ETF)'},{k:'nc',label:'Non coté'}];
+function parseCsv(text){
+  text=text.replace(/^﻿/,'');
+  var first=text.split(/\r?\n/,1)[0]||'';
+  var delim=first.split(';').length>first.split(',').length?';':',';
+  var rows=[],row=[],f='',q=false;
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(q){
+      if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}
+      else f+=c;
+    }else if(c==='"')q=true;
+    else if(c===delim){row.push(f);f=''}
+    else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}
+    else if(c!=='\r')f+=c;
+  }
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  return rows.filter(function(r){return r.length>1||(r[0]&&r[0].trim())});
+}
+function parseTR(text){
+  var rows=parseCsv(text);
+  if(rows.length<2)return {error:'Le fichier est vide.'};
+  var head=rows[0].map(function(x){return x.trim().toLowerCase()});
+  function col(){for(var i=0;i<arguments.length;i++){var j=head.indexOf(arguments[i]);if(j>=0)return j}return -1}
+  var C={dt:col('datetime','timestamp','date'),type:col('type'),cat:col('category'),cls:col('asset_class','assetclass'),
+    name:col('name'),sym:col('symbol','isin'),sh:col('shares','quantity'),pr:col('price'),am:col('amount'),
+    fee:col('fee'),cur:col('currency'),acc:col('account_type')};
+  if(C.sym<0||C.sh<0||C.am<0)return {error:'Colonnes non reconnues. En-têtes trouvés : '+head.slice(0,14).join(', ')+'.'};
+  var items=rows.slice(1).map(function(r,i){return {r:r,i:i}});
+  items.sort(function(a,b){
+    var x=C.dt>=0?String(a.r[C.dt]||''):'',y=C.dt>=0?String(b.r[C.dt]||''):'';
+    return x<y?-1:x>y?1:a.i-b.i;
+  });
+  var map={},used=0;
+  items.forEach(function(it){
+    var r=it.r;
+    function g(j){return j>=0&&r[j]!=null?String(r[j]).trim():''}
+    var sym=g(C.sym),sh=parseNum(g(C.sh)),am=parseNum(g(C.am)),fee=Math.abs(parseNum(g(C.fee))||0);
+    var type=g(C.type).toUpperCase(),cls=g(C.cls).toUpperCase();
+    if(!sym||!(sh>0))return;
+    if(/DIVIDEND|INTEREST|COUPON|DISTRIBUTION|TAX|FEE|CARD/.test(type)&&!/BUY|SELL/.test(type))return;
+    var sell=/SELL|SALE|VENTE/.test(type)||(!/BUY|PURCHASE|SAVINGS|SPARPLAN|ACHAT/.test(type)&&am!=null&&am>0);
+    var m=map[sym]||(map[sym]={sym:sym,name:g(C.name),cls:cls,acc:g(C.acc).toUpperCase(),qty:0,cost:0,last:null,lastAt:'',notes:{}});
+    if(!m.name)m.name=g(C.name);
+    used++;
+    var cur=g(C.cur).toUpperCase();
+    if(cur&&cur!=='EUR')m.notes.fx=true;
+    if(sell){
+      var avg=m.qty>0?m.cost/m.qty:0,take=Math.min(sh,m.qty);
+      if(sh>m.qty+1e-9)m.notes.short=true;
+      m.cost-=avg*take;m.qty-=take;
+    }else{
+      var paid=am!=null&&am!==0;
+      if(!paid)m.notes.free=true;
+      m.qty+=sh;m.cost+=paid?Math.abs(am)+fee:0;
+    }
+    var pr=parseNum(g(C.pr));
+    if(pr>0&&(!cur||cur==='EUR')){m.last=pr;m.lastAt=C.dt>=0?g(C.dt):''}
+  });
+  var all=Object.keys(map).map(function(k){return map[k]});
+  var open=all.filter(function(m){return m.qty>1e-7});
+  open.sort(function(a,b){return b.cost-a.cost});
+  return {rows:open,closed:all.length-open.length,ignored:rows.length-1-used};
+}
+function openTR(parsed){
+  trRows=parsed.rows;trCtl=[];
+  $('settings').hidden=true;
+  $('trErr').hidden=true;
+  var body=$('trBody');
+  body.replaceChildren();
+  trRows.forEach(function(m){
+    var label=m.name||m.sym;
+    var envDef=m.cls==='CRYPTO'?'crypto':/BOND|DEBT/.test(m.cls)?'obl':(m.acc.indexOf('PEA')>=0?'pea':'cto');
+    var chk=h('input',{type:'checkbox','aria-label':'Importer '+label,checked:!m.notes.short});
+    var sel=h('select',{'aria-label':'Enveloppe, '+label});
+    TR_ENVS.forEach(function(o){sel.append(h('option',{value:o.k},o.label))});
+    sel.value=envDef;
+    var qty=h('input',{type:'text',inputmode:'decimal',value:fmtIn(m.qty),'aria-label':'Quantité, '+label});
+    var cost=h('input',{type:'text',inputmode:'decimal',value:fmtIn(Math.round(m.cost*100)/100),'aria-label':'Montant investi, '+label});
+    var notes=[];
+    if(m.notes.short)notes.push('historique incomplet : plus de ventes que d\'achats');
+    if(m.notes.free)notes.push('quantité reçue sans montant (virement, split, staking) : vérifiez le montant investi');
+    if(m.notes.fx)notes.push('opérations dans une autre devise : montant à vérifier');
+    trCtl.push({chk:chk,sel:sel,qty:qty,cost:cost});
+    body.append(h('tr',{},
+      h('td',{},chk),
+      h('td',{},h('div',{class:'nm'},label),h('div',{class:'ref'},m.sym)),
+      h('td',{},sel),h('td',{},qty),h('td',{},cost),
+      h('td',{class:'hint'},notes.join(' · '))));
+  });
+  $('trInfo').textContent=trRows.length+(trRows.length>1?' positions ouvertes détectées':' position ouverte détectée')
+    +' ('+parsed.ignored+' lignes ignorées : dividendes, carte, virements…'+(parsed.closed?' ; '+parsed.closed+' position(s) soldée(s) non reprises':'')+').'
+    +' Le prix de revient est calculé en prix moyen, frais compris. Comparez avec votre application avant d\'importer : le format de l\'export n\'a pas été vérifié sur un vrai fichier.';
+  $('trPanel').hidden=false;
+  $('trPanel').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function closeTR(){$('trPanel').hidden=true;trRows=[];trCtl=[];$('trBody').replaceChildren()}
+function onTRFile(ev){
+  var f=ev.target.files&&ev.target.files[0];
+  ev.target.value='';
+  if(!f)return;
+  f.text().then(function(t){
+    var res=parseTR(t);
+    if(res.error)return toast(res.error);
+    if(!res.rows.length)return toast('Aucune position ouverte trouvée dans ce fichier.');
+    openTR(res);
+  },function(){toast('Lecture du fichier impossible.')});
+}
+function doTR(){
+  var relay=!!getRelay(),merge=$('trMerge').checked,added=0,updated=0,bad=null;
+  var jobs=[];
+  trRows.forEach(function(m,i){
+    var c=trCtl[i];
+    if(!c.chk.checked)return;
+    var qty=parseNum(c.qty.value),cost=parseNum(c.cost.value);
+    if(!(qty>0)||cost==null||cost<0){bad=m.name||m.sym;return}
+    jobs.push({m:m,v:c.sel.value,qty:qty,cost:cost});
+  });
+  if(bad){var e=$('trErr');e.textContent='Quantité ou montant invalide pour « '+bad+' ».';e.hidden=false;return}
+  if(!jobs.length){var e2=$('trErr');e2.textContent='Cochez au moins une ligne.';e2.hidden=false;return}
+  jobs.forEach(function(j){
+    var env=j.v==='or-etf'?'or':j.v,m=j.m;
+    var ex=merge?positions.find(function(p){return p.ref&&p.ref.toLowerCase()===m.sym.toLowerCase()}):null;
+    if(ex){ex.qty=j.qty;ex.cost=j.cost;updated++;return}
+    var d=m.lastAt?new Date(m.lastAt):null;
+    positions.push({
+      id:newId(),env:env,name:m.name||m.sym,ref:m.sym,qty:j.qty,cost:j.cost,
+      price:m.last>0?m.last:j.cost/j.qty,priceAt:d&&!isNaN(d)?d.toISOString():null,
+      auto:env==='crypto'||(env!=='obl'&&env!=='nc'&&relay),
+      goldKind:j.v==='or-etf'?'etf':undefined,createdAt:today()
+    });
+    added++;
+  });
+  closeTR();
+  save();
+  toast(added+' ajoutée'+(added>1?'s':'')+(updated?', '+updated+' mise'+(updated>1?'s':'')+' à jour':'')+'.');
+  refresh(true);
+}
+
 /* ---------- boot ---------- */
 function boot(){
   $('today').textContent=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   fillEnvSelect();
-  $('fEnv').addEventListener('change',syncForm);
+  $('fEnv').addEventListener('change',function(){$('fAuto').checked=defaultAuto($('fEnv').value,$('fGold').value);syncForm()});
   $('fAuto').addEventListener('change',syncForm);
-  $('fGold').addEventListener('change',function(){$('fAuto').checked=$('fGold').value==='physique';syncForm()});
+  $('fGold').addEventListener('change',function(){$('fAuto').checked=defaultAuto('or',$('fGold').value);syncForm()});
   $('fCoin').addEventListener('change',syncForm);
   $('btnAdd').addEventListener('click',function(){openForm(null)});
   $('btnCancel').addEventListener('click',closeForm);
@@ -1027,6 +1385,15 @@ function boot(){
   $('btnImport').addEventListener('click',function(){$('importFile').click()});
   $('importFile').addEventListener('change',onImportFile);
   $('btnLock').addEventListener('click',showLock);
+  $('btnSettings').addEventListener('click',toggleSettings);
+  $('btnSettingsClose').addEventListener('click',function(){$('settings').hidden=true});
+  $('btnRelaySave').addEventListener('click',saveRelay);
+  $('btnRelayTest').addEventListener('click',testRelay);
+  $('btnCodeSave').addEventListener('click',changeCode);
+  $('btnTR').addEventListener('click',function(){$('trFile').click()});
+  $('trFile').addEventListener('change',onTRFile);
+  $('trGo').addEventListener('click',doTR);
+  $('trCancel').addEventListener('click',closeTR);
   $('btnHide').addEventListener('click',function(){
     hideAmounts=!hideAmounts;
     try{localStorage.setItem(LS_HIDE,hideAmounts?'1':'0')}catch(e){}
@@ -1051,6 +1418,7 @@ function boot(){
   setInterval(function(){if(unlocked&&!document.hidden)refresh(false)},REFRESH_MS);
   try{hideAmounts=localStorage.getItem(LS_HIDE)==='1'}catch(e){}
   applyHide();
+  applySkin(getSkin());
   syncForm();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   showLock();
