@@ -585,8 +585,8 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
         <label for="fName">Nom<input id="fName" type="text" autocomplete="off" placeholder="Ex. ETF MSCI World"></label>
         <label for="fRef" id="refWrap"><span id="lRef">Référence (ISIN ou ticker, facultatif)</span><input id="fRef" type="text" autocomplete="off"></label>
         <label for="fQty"><span id="lQty">Quantité</span><input id="fQty" type="text" inputmode="decimal" autocomplete="off"></label>
-        <label for="fCost">Montant investi au total (€)<input id="fCost" type="text" inputmode="decimal" autocomplete="off"></label>
-        <label for="fPrice">Cours actuel (€)<input id="fPrice" type="text" inputmode="decimal" autocomplete="off" placeholder="Vide : montant investi ÷ quantité"></label>
+        <label for="fCost"><span id="lCost">Montant investi au total (€)</span><input id="fCost" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label for="fPrice"><span id="lPrice">Cours actuel (€)</span><input id="fPrice" type="text" inputmode="decimal" autocomplete="off" placeholder="Vide : montant investi ÷ quantité"></label>
       </div>
       <div class="searchbox" id="searchBox" hidden>
         <div class="row2">
@@ -610,7 +610,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 
     <div>
       <div class="head" id="head" hidden>
-        <span>Actif</span><span>Quantité</span><span>Investi</span><span>Cours actuel</span><span>Valeur</span><span>Plus-value</span><span></span>
+        <span>Actif</span><span>Quantité · nominal</span><span>Investi</span><span>Cours actuel</span><span>Valeur</span><span>Plus-value</span><span></span>
       </div>
       <div id="rows"></div>
     </div>
@@ -631,7 +631,7 @@ var ENV={
   pea:{label:'PEA',unit:'parts',auto:true,hint:'Quantité de parts ou de titres. Pour le cours automatique, indiquez l\'ISIN ou le ticker (ex. CW8.PA) et configurez le relais dans Réglages ; sinon mettez le cours à jour à la main.'},
   cto:{label:'Compte-titres',unit:'titres',auto:true,hint:'Quantité de titres. Pour le cours automatique, indiquez l\'ISIN ou le ticker et configurez le relais dans Réglages : les cours en devise étrangère sont convertis en euros. Sinon mettez le cours à jour à la main.'},
   crypto:{label:'Crypto',unit:'unités',auto:true,hint:'Quantité en unités, décimales acceptées (par exemple 0,015). Le cours automatique est celui de CoinGecko en euros.'},
-  obl:{label:'Obligations',unit:'titres',auto:false,hint:'Cours en € par titre : nominal × cours en %. Un nominal de 1 000 € coté 98,5 % vaut 985 €.'},
+  obl:{label:'Obligations',unit:'€ de valeur faciale',auto:false,hint:'Valeur faciale = le nominal total que vous détenez (10 titres de 1 000 € = 10 000 €). Montant investi = ce que vous avez payé au total, frais compris. Cours actuel = le cours en % du nominal (98,5 signifie 98,5 % de la valeur faciale). La valeur de marché est valeur faciale × cours, et la plus ou moins-value la compare à votre prix d\'achat.'},
   nc:{label:'Non coté',unit:'parts',auto:false,hint:'Pas de cours public : saisissez la dernière valorisation connue par part et mettez-la à jour à chaque relevé.'},
   or:{label:'Or',unit:'g',auto:true,hint:'Quantité en grammes. Le cours automatique est le cours spot de l\'or au gramme, sans prime. Décochez-le pour des pièces ou lingots valorisés à la main.'}
 };
@@ -738,7 +738,7 @@ function demoData(){
     {id:'d1',env:'pea',name:'ETF actions monde',ref:'',qty:12,cost:1180.8,price:104.15,priceAt:iso,auto:false},
     {id:'d2',env:'cto',name:'Action industrielle',ref:'',qty:5,cost:1060,price:198.6,priceAt:iso,auto:false},
     {id:'d3',env:'crypto',name:'Bitcoin',ref:'BTC',qty:0.015,cost:618,price:62000,priceAt:iso,auto:true},
-    {id:'d4',env:'obl',name:'Obligation d\'État 2030',ref:'',qty:10,cost:9850,price:1002,priceAt:iso,auto:false},
+    {id:'d4',env:'obl',name:'Obligation d\'État 2030',ref:'',qty:10000,cost:9850,price:1.002,priceAt:iso,auto:false,nominal:true},
     {id:'d5',env:'nc',name:'Parts de fonds non coté',ref:'',qty:3,cost:1500,price:520,priceAt:iso,auto:false},
     {id:'d6',env:'or',name:'Napoléon 20 francs',ref:'',qty:5,cost:1900,price:413.4,priceAt:iso,auto:true,goldKind:'physique',coin:'napo20',fineG:5.806,premium:0},
     {id:'d7',env:'or',name:'ETC or physique',ref:'',qty:20,cost:1300,price:68.9,priceAt:iso,auto:false,goldKind:'etf'}
@@ -805,10 +805,19 @@ function cleanDivs(a){
   });
   return out;
 }
+function migrateObl(p){
+  if(p&&p.env==='obl'&&!p.nominal){
+    var q=Number(p.qty),pr=Number(p.price);
+    p.qty=q*1000;
+    p.price=pr>=0?pr/1000:(q>0?p.cost/(q*1000):0);
+    p.nominal=true;
+  }
+  return p;
+}
 function payload(){return {version:4,positions:positions,history:history,targets:targets,dividends:dividends}}
 function loadPayload(o){
   o=o||{};
-  positions=Array.isArray(o.positions)?o.positions:[];
+  positions=(Array.isArray(o.positions)?o.positions:[]).map(migrateObl);
   history=cleanHist(o.history);targets=cleanTargets(o.targets);dividends=cleanDivs(o.dividends);
 }
 function snap(){
@@ -1246,12 +1255,13 @@ function priceCell(p,editable,auto){
       stale=ageDays(p.priceAt)>(kind==='quote'?5:1);
     }
   }else{
-    cap=!p.priceAt?'montant investi ÷ quantité':(isToday(p.priceAt)?'mis à jour aujourd\'hui':'au '+dayMonth(p.priceAt));
+    var ob=p.env==='obl';
+    cap=!p.priceAt?(ob?'% du nominal · prix d\'achat':'montant investi ÷ quantité'):((ob?'% du nominal · ':'')+(isToday(p.priceAt)?'mis à jour aujourd\'hui':'au '+dayMonth(p.priceAt)));
     stale=ageDays(p.priceAt)>14;
   }
   var field=auto
     ?h('div',{class:'price ro num'},fmtUnit(price))
-    :h('input',{class:'price num',type:'text','aria-label':'Cours actuel, '+p.name,inputmode:'decimal',value:fmtIn(price),readonly:!editable,
+    :h('input',{class:'price num',type:'text','aria-label':p.env==='obl'?'Cours en pourcentage du nominal, '+p.name:'Cours actuel, '+p.name,inputmode:'decimal',value:p.env==='obl'?fmtIn(+(price*100).toFixed(4)):fmtIn(price),readonly:!editable,
         onchange:function(ev){commitPrice(p,ev.target)},
         onkeydown:function(ev){if(ev.key==='Enter')ev.target.blur()}});
   return h('div',{'data-label':'Cours actuel'},field,h('div',{class:'asof'+(stale?' stale':'')},cap));
@@ -1281,8 +1291,8 @@ function rowEl(p,editable){
     h('div',{class:'c-name'},
       h('div',{class:'nm'},p.name),
       h('div',{class:'sub'},h('span',{class:'dot '+p.env}),labelOf(p),p.ref?h('span',{class:'ref'},p.ref):null)),
-    h('div',{class:'num','data-label':'Quantité'},fmtQty(p.qty),h('span',{class:'u'},' '+unitOf(p))),
-    h('div',{class:'num','data-label':'Investi'},eur(p.cost),h('div',{class:'pru'},'PRU '+fmtUnit(pru))),
+    h('div',{class:'num','data-label':p.env==='obl'?'Valeur faciale':'Quantité'},p.env==='obl'?eur(p.qty,0):fmtQty(p.qty),h('span',{class:'u'},p.env==='obl'?' nominal':' '+unitOf(p))),
+    h('div',{class:'num','data-label':'Investi'},eur(p.cost),h('div',{class:'pru'},p.env==='obl'?'Achat à '+pct1(pru*100):'PRU '+fmtUnit(pru))),
     priceCell(p,editable,auto),
     h('div',{class:'num strong','data-label':'Valeur'},eur(c.value)),
     h('div',{class:'num '+(gain?'gain':'loss'),'data-label':'Plus-value'},signedEur(c.pv),h('div',{class:'pct '+(gain?'gain':'loss')},c.pct==null?'—':signedPct(c.pct))),
@@ -1619,6 +1629,7 @@ function onDrawerKey(ev){
 /* ---------- actions ---------- */
 function commitPrice(p,input){
   var v=parseNum(input.value);
+  if(v!=null&&p.env==='obl')v=v/100;
   if(v==null||v<0){toast('Valeur invalide. Saisissez un nombre positif.');render();return}
   if(v===p.price)return;
   p.price=v;p.priceAt=new Date().toISOString();
@@ -1655,7 +1666,10 @@ function syncForm(){
   $('goldWrap').hidden=!gold;
   $('coinWrap').hidden=!physique;
   $('premWrap').hidden=!physique;
-  $('lQty').textContent=gold&&physique&&gs.piece?'Nombre de pièces':'Quantité ('+unit+')';
+  var obl=k==='obl';
+  $('lQty').textContent=obl?'Valeur faciale totale (€)':gold&&physique&&gs.piece?'Nombre de pièces':'Quantité ('+unit+')';
+  $('lCost').textContent=obl?'Prix d\'achat total payé (€, frais compris)':'Montant investi au total (€)';
+  $('lPrice').textContent=obl?'Cours actuel (% de la valeur faciale)':'Cours actuel (€)';
   $('lRef').textContent=k==='crypto'?'Symbole ou identifiant CoinGecko (ex. BTC)'
     :quote?'ISIN ou ticker (ex. IE00B4L5Y983 ou CW8.PA)'+(auto?', obligatoire pour le cours automatique':'')
     :'Référence (ISIN ou ticker, facultatif)';
@@ -1665,7 +1679,7 @@ function syncForm(){
   $('autoRow').hidden=!autoOk;
   $('lAuto').textContent=physique?'Valoriser au cours de l\'or':'Cours automatique';
   $('fPrice').disabled=auto;
-  $('fPrice').placeholder=auto?'Automatique':'Vide : montant investi ÷ quantité';
+  $('fPrice').placeholder=auto?'Automatique':(obl?'Vide : cours à l\'achat. Ex. 98,5':'Vide : montant investi ÷ quantité');
   $('fHint').textContent=hint;
 }
 function doSearch(){
@@ -1697,7 +1711,7 @@ function openForm(id){
   $('fRef').value=p?(p.ref||''):'';
   $('fQty').value=p?fmtIn(p.qty):'';
   $('fCost').value=p?fmtIn(p.cost):'';
-  $('fPrice').value=p&&!(p.auto&&ENV[p.env].auto)?fmtIn(p.price):'';
+  $('fPrice').value=p&&!(p.auto&&ENV[p.env].auto)?(p.env==='obl'?fmtIn(+(p.price*100).toFixed(4)):fmtIn(p.price)):'';
   $('fAuto').checked=p?!!p.auto:defaultAuto($('fEnv').value,'physique');
   $('fGold').value=p&&p.env==='or'?(p.goldKind||'physique'):'physique';
   $('fCoin').value=p&&p.env==='or'?(p.coin||'lingot_g'):'napo20';
@@ -1733,7 +1747,8 @@ function onSubmit(ev){
     prem=parseNum($('fPrem').value);
     if(prem==null||prem<-50||prem>100)return formError('La prime doit être un pourcentage entre -50 et 100.');
   }
-  if(qty==null||qty<=0)return formError('La quantité doit être un nombre supérieur à 0.');
+  var isObl=env==='obl';
+  if(qty==null||qty<=0)return formError(isObl?'La valeur faciale doit être un nombre supérieur à 0.':'La quantité doit être un nombre supérieur à 0.');
   if(cost==null||cost<0)return formError('Le montant investi doit être un nombre positif (0 si la position a été offerte).');
   if(auto&&!physique&&env!=='crypto'&&!ref)return formError('Indiquez l\'ISIN ou le ticker pour le cours automatique, ou décochez « Cours automatique ».');
   if(auto&&env==='crypto'&&!ref)return formError('Indiquez le symbole (BTC, ETH…) ou l\'identifiant CoinGecko, ou décochez « Cours automatique ».');
@@ -1745,9 +1760,10 @@ function onSubmit(ev){
   }else{
     price=priceRaw===''?cost/qty:parseNum(priceRaw);
     if(price==null||price<0)return formError('Le cours actuel doit être un nombre positif.');
+    if(isObl&&priceRaw!=='')price=price/100;
     priceAt=old&&old.price===price&&old.priceAt&&!old.auto?old.priceAt:new Date().toISOString();
   }
-  var rec={id:editingId||newId(),env:env,name:name,ref:ref,qty:qty,cost:cost,price:price,priceAt:priceAt,auto:auto,
+  var rec={nominal:isObl||undefined,id:editingId||newId(),env:env,name:name,ref:ref,qty:qty,cost:cost,price:price,priceAt:priceAt,auto:auto,
     goldKind:gold?gs.kind:undefined,coin:physique?gs.coin:undefined,fineG:physique?(coinOf(gs.coin).g||1):undefined,premium:physique?prem:undefined,
     createdAt:old&&old.createdAt?old.createdAt:today()};
   if(old)positions[positions.indexOf(old)]=rec;else positions.push(rec);
@@ -1784,10 +1800,10 @@ function cleanImport(raw){
     if(!(qty>0)||!(cost>=0))return;
     var price=Number(x.price);
     if(!(price>=0))price=cost/qty;
-    out.push({id:newId(),env:x.env,name:x.name.trim(),ref:typeof x.ref==='string'?x.ref.trim():'',qty:qty,cost:cost,price:price,
+    out.push(migrateObl({nominal:x.nominal===true||undefined,id:newId(),env:x.env,name:x.name.trim(),ref:typeof x.ref==='string'?x.ref.trim():'',qty:qty,cost:cost,price:price,
       priceAt:typeof x.priceAt==='string'?x.priceAt:null,auto:x.auto===true&&ENV[x.env].auto,
       goldKind:x.goldKind==='etf'||x.goldKind==='physique'?x.goldKind:undefined,coin:typeof x.coin==='string'?x.coin:undefined,
-      fineG:Number(x.fineG)>0?Number(x.fineG):undefined,premium:isFinite(Number(x.premium))&&x.premium!=null?Number(x.premium):undefined,createdAt:today()});
+      fineG:Number(x.fineG)>0?Number(x.fineG):undefined,premium:isFinite(Number(x.premium))&&x.premium!=null?Number(x.premium):undefined,createdAt:today()}));
   });
   var extra=raw&&!Array.isArray(raw)?raw:{};
   return {positions:out,history:cleanHist(extra.history),targets:cleanTargets(extra.targets),dividends:cleanDivs(extra.dividends)};
@@ -2140,7 +2156,7 @@ function doTR(){
     var d=m.lastAt?new Date(m.lastAt):null;
     positions.push({
       id:newId(),env:env,name:m.name||m.sym,ref:m.sym,qty:j.qty,cost:j.cost,
-      price:m.last>0?m.last:j.cost/j.qty,priceAt:d&&!isNaN(d)?d.toISOString():null,
+      price:m.last>0?(env==='obl'?m.last/100:m.last):j.cost/j.qty,priceAt:d&&!isNaN(d)?d.toISOString():null,
       auto:env==='crypto'||(env!=='obl'&&env!=='nc'&&relay),
       goldKind:j.v==='or-etf'?'etf':undefined,createdAt:today()
     });
