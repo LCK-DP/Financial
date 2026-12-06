@@ -372,7 +372,13 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
     </div>
     <div id="lockForgotRow"><button type="button" class="link" id="lockForgot">Code oublié ?</button></div>
     <div class="resetbox" id="resetBox" hidden>
-      <p>Sans le code, les données de cet appareil sont perdues. Vous pourrez repartir de zéro, puis réimporter une copie exportée.</p>
+      <div id="recBox" hidden>
+        <p>Vous avez créé une clé de récupération ? Saisissez-la pour rouvrir vos données, puis choisissez un nouveau code.</p>
+        <label for="recKey">Clé de récupération<input id="recKey" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"></label>
+        <div class="actions"><button type="button" class="btn small primary" id="btnRecover">Récupérer l'accès</button></div>
+        <p class="hint">Sinon, il ne reste que l'effacement ci-dessous.</p>
+      </div>
+      <p id="recNone">Aucune clé de récupération n'a été créée sur cet appareil. Un e-mail ou un SMS de récupération n'est pas possible : le site n'a pas de serveur et vos données ne quittent jamais votre appareil. Sans le code, les données de cet appareil sont perdues : vous pourrez repartir de zéro, puis réimporter une copie exportée (qui demande le même code).</p>
       <div class="actions">
         <button type="button" class="btn small danger" id="btnWipe">Effacer les données de cet appareil</button>
         <button type="button" class="btn small" id="btnWipeNo">Annuler</button>
@@ -462,6 +468,17 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
       </div>
       <div class="actions"><button class="btn" id="btnCodeSave" type="button">Changer le code</button></div>
       <p class="hint" id="codeMsg" role="status"></p>
+    </div>
+    <div class="set">
+      <h2>Clé de récupération</h2>
+      <p class="hint">Si vous oubliez votre code, cette clé rouvre vos données sur cet appareil. Elle s'affiche une seule fois : notez-la sur papier ou dans un gestionnaire de mots de passe, jamais dans le même fichier que vos données. Un e-mail ou un SMS de récupération n'est pas possible ici : le site n'a pas de serveur, et envoyer le code par un tiers affaiblirait la protection.</p>
+      <p class="hint" id="recState" role="status"></p>
+      <div class="actions"><button class="btn" id="btnRecMake" type="button">Créer une clé de récupération</button></div>
+      <div class="resetbox" id="recShow" hidden>
+        <strong class="num" id="recVal"></strong>
+        <p class="hint">Notez-la maintenant : elle ne sera plus affichée. Si vous en créez une nouvelle, l'ancienne cesse de fonctionner.</p>
+        <div class="actions"><button class="btn small" id="btnRecCopy" type="button">Copier</button><button class="btn small primary" id="btnRecDone" type="button">J'ai noté la clé</button></div>
+      </div>
     </div>
   </section>
 
@@ -640,7 +657,7 @@ var COINS={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',XRP:'ripple',ADA:'cardano',
 var OZ_G=31.1034768;
 var LS_VAULT='portefeuille.coffre.v3',LS_TRY='portefeuille.essais',LS_HIDE='portefeuille.masque';
 var LS_SKIN='portefeuille.theme',LS_RELAY='portefeuille.relais',LS_EXPORT='portefeuille.export',LS_BASE='portefeuille.export.base',LS_SNOOZE='portefeuille.export.snooze';
-var ITER=600000,IDLE_MS=5*60*1000,AWAY_MS=60*1000;
+var ITER=600000,IDLE_MS=5*60*1000,AWAY_MS=5*60*1000;
 var REFRESH_MS=5*60*1000;
 
 var $=function(id){return document.getElementById(id)};
@@ -712,6 +729,7 @@ var positions=[],history=[],targets={},dividends=[],mode='real',filter='all';
 var allocBy='env',evoRange='all',apport='',confirmDiv=null,drawerOpen=false,lastFocus=null,cspHit=false;
 var editingId=null,confirmId=null,pendingImport=null;
 var fails={},refreshing=false,lastTry=0,storageOk=true;
+var vaultRk=null,recovered=false;
 var key=null,secret=null,vaultSalt=null,unlocked=false,lockMode='unlock',hideAmounts=false,idleTimer=null,hiddenAt=0,writeChain=Promise.resolve();
 
 function demoData(){
@@ -835,13 +853,14 @@ function readVault(){
     return j&&j.salt&&j.iv&&j.data?j:null;
   }catch(e){return null}
 }
+function vaultJson(salt,rec){return JSON.stringify({v:3,salt:salt,iv:rec.iv,data:rec.data,rk:vaultRk||undefined})}
 function persist(){
   if(!key)return;
   var k=key,salt=vaultSalt;
   snap();
   var data=JSON.parse(JSON.stringify(payload()));
   writeChain=writeChain.then(function(){return seal(k,data)}).then(function(rec){
-    localStorage.setItem(LS_VAULT,JSON.stringify({v:3,salt:salt,iv:rec.iv,data:rec.data}));
+    localStorage.setItem(LS_VAULT,vaultJson(salt,rec));
     if(!storageOk){storageOk=true;renderNotice()}
   }).catch(function(){
     storageOk=false;renderNotice();
@@ -867,7 +886,8 @@ function createVault(code){
   return deriveKey(code,salt).then(function(k){
     return seal(k,{version:4,positions:[],history:[],targets:{},dividends:[]}).then(function(rec){
       var saltB=b64(salt);
-      localStorage.setItem(LS_VAULT,JSON.stringify({v:3,salt:saltB,iv:rec.iv,data:rec.data}));
+      vaultRk=null;
+      localStorage.setItem(LS_VAULT,vaultJson(saltB,rec));
       key=k;secret=code;vaultSalt=saltB;loadPayload(null);
     });
   });
@@ -877,7 +897,7 @@ function unlockWith(code){
   if(!rec)return Promise.reject(new Error('coffre absent'));
   return deriveKey(code,unb64(rec.salt)).then(function(k){
     return unseal(k,rec).then(function(obj){
-      key=k;secret=code;vaultSalt=rec.salt;
+      key=k;secret=code;vaultSalt=rec.salt;vaultRk=rec.rk&&rec.rk.salt&&rec.rk.iv&&rec.rk.data?rec.rk:null;
       loadPayload(obj);
     });
   });
@@ -888,7 +908,8 @@ function busy(b){
   $('lockGo').textContent=b?'Vérification…':(lockMode==='setup'?'Créer le code':'Déverrouiller');
 }
 function showLock(){
-  unlocked=false;key=null;secret=null;vaultSalt=null;loadPayload(null);closeDrawer(true);
+  unlocked=false;key=null;secret=null;vaultSalt=null;vaultRk=null;recovered=false;loadPayload(null);closeDrawer(true);
+  $('recShow').hidden=true;$('recVal').textContent='';$('recKey').value='';
   pendingImport=null;editingId=null;confirmId=null;confirmDiv=null;mode='real';filter='all';fails={};allocBy='env';evoRange='all';apport='';
   $('tgtForm').hidden=true;$('divForm').hidden=true;$('apportIn').value='';$('searchRes').replaceChildren();$('searchMsg').textContent='';$('fSearch').value='';
   clearTimeout(idleTimer);
@@ -908,6 +929,8 @@ function showLock(){
   $('lockWrap2').hidden=!setup;
   $('lockHint').hidden=!setup;
   $('lockForgotRow').hidden=lockMode!=='unlock';
+  var vr=readVault(),hasRk=!!(vr&&vr.rk);
+  $('recBox').hidden=!hasRk;$('recNone').hidden=hasRk;
   $('lockCode').autocomplete=setup?'new-password':'current-password';
   $('lockSub').textContent=none
     ?'Ce navigateur ne permet pas le chiffrement ici. Ouvrez le site depuis son adresse en https.'
@@ -1856,7 +1879,7 @@ function toggleSettings(){
   $('trPanel').hidden=true;
   $('relayUrl').value=getRelay();
   $('originHint').textContent=location.origin&&location.origin!=='null'?location.origin:'(page ouverte depuis un fichier : publiez-la d\'abord sur GitHub Pages)';
-  $('relayMsg').textContent='';$('codeMsg').textContent='';
+  $('relayMsg').textContent='';$('codeMsg').textContent='';recState();$('recShow').hidden=true;$('recVal').textContent='';
   ['cOld','cNew','cNew2'].forEach(function(i){$(i).value=''});
   renderSkins(getSkin());
   box.scrollIntoView({block:'start',behavior:'smooth'});
@@ -1889,6 +1912,53 @@ function testRelay(){
     else relayMsg('Relais injoignable ('+((e&&e.message)||'erreur')+'). Ouvrez '+u+'/ping dans un autre onglet : si rien ne s\'affiche, l\'adresse est fausse ou le Worker n\'est pas déployé ; si vous voyez {"ok":true…}, le relais refuse ce site : collez la dernière version de son code (relais-cours.js).',true);
   });
 }
+var REC_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function recState(){
+  $('recState').textContent=vaultRk?'Une clé de récupération est enregistrée sur cet appareil.':'Aucune clé de récupération pour le moment.';
+  $('btnRecMake').textContent=vaultRk?'Remplacer la clé de récupération':'Créer une clé de récupération';
+}
+function normRec(t){return String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function makeRecovery(){
+  if(!unlocked||!secret||!key)return;
+  var rnd=crypto.getRandomValues(new Uint8Array(20)),phrase='';
+  for(var i=0;i<20;i++)phrase+=REC_CHARS[rnd[i]&31];
+  var salt=crypto.getRandomValues(new Uint8Array(16));
+  $('btnRecMake').disabled=true;
+  deriveKey(phrase,salt).then(function(k){return seal(k,{c:secret})}).then(function(rec){
+    vaultRk={salt:b64(salt),iv:rec.iv,data:rec.data};
+    persist();
+    $('recVal').textContent=phrase.replace(/(.{5})(?=.)/g,'$1-');
+    $('recShow').hidden=false;
+    recState();
+  },function(){toast('Création de la clé impossible.')}).then(function(){$('btnRecMake').disabled=false});
+}
+function copyRecovery(){
+  var t=$('recVal').textContent;
+  try{navigator.clipboard.writeText(t).then(function(){toast('Clé copiée.')},function(){toast('Copie impossible : notez la clé à la main.')})}
+  catch(e){toast('Copie impossible : notez la clé à la main.')}
+}
+function recoverAccess(){
+  var rec=readVault(),phrase=normRec($('recKey').value);
+  $('lockErr').hidden=true;
+  var w=waitLeft();
+  if(w)return lockError('Trop d\'essais. Réessayez dans '+w+' s.');
+  if(!rec||!rec.rk)return lockError('Aucune clé de récupération sur cet appareil.');
+  if(phrase.length<20)return lockError('La clé compte 20 lettres et chiffres.');
+  $('btnRecover').disabled=true;
+  deriveKey(phrase,unb64(rec.rk.salt)).then(function(k){return unseal(k,rec.rk)}).then(function(o){
+    if(!o||typeof o.c!=='string')throw new Error('x');
+    return unlockWith(o.c);
+  }).then(function(){
+    clearFails();recovered=true;enter();
+    toggleSettings();
+    $('cOld').value=secret;
+    codeMsg('Connecté avec la clé de récupération. Choisissez maintenant un nouveau code.');
+  },function(){
+    noteFail();
+    var w2=waitLeft();
+    lockError(w2?'Clé incorrecte. Trop d\'essais, patientez '+w2+' s.':'Clé incorrecte.');
+  }).then(function(){$('btnRecover').disabled=false});
+}
 function changeCode(){
   var oldC=$('cOld').value,n1=$('cNew').value,n2=$('cNew2').value;
   if(oldC!==secret)return codeMsg('Le code actuel est incorrect.',true);
@@ -1899,12 +1969,14 @@ function changeCode(){
   var salt=crypto.getRandomValues(new Uint8Array(16)),saltB=b64(salt);
   deriveKey(n1,salt).then(function(k){
     return seal(k,JSON.parse(JSON.stringify(payload()))).then(function(rec){
-      localStorage.setItem(LS_VAULT,JSON.stringify({v:3,salt:saltB,iv:rec.iv,data:rec.data}));
-      key=k;secret=n1;vaultSalt=saltB;
+      var prevRk=vaultRk;vaultRk=null;
+      try{localStorage.setItem(LS_VAULT,vaultJson(saltB,rec))}catch(e){vaultRk=prevRk;throw e}
+      key=k;secret=n1;vaultSalt=saltB;recovered=false;
     });
   }).then(function(){
     ['cOld','cNew','cNew2'].forEach(function(i){$(i).value=''});
-    codeMsg('Code changé. Les copies exportées avant ce changement restent liées à l\'ancien code.');
+    recState();
+    codeMsg('Code changé. Les copies exportées avant ce changement restent liées à l\'ancien code. L\'ancienne clé de récupération ne fonctionne plus : créez-en une nouvelle ci-dessous.');
   },function(){codeMsg('Changement impossible : le navigateur refuse d\'enregistrer.',true)});
 }
 
@@ -2129,6 +2201,11 @@ function boot(){
   $('btnRelaySave').addEventListener('click',saveRelay);
   $('btnRelayTest').addEventListener('click',testRelay);
   $('btnCodeSave').addEventListener('click',changeCode);
+  $('btnRecMake').addEventListener('click',makeRecovery);
+  $('btnRecCopy').addEventListener('click',copyRecovery);
+  $('btnRecDone').addEventListener('click',function(){$('recShow').hidden=true;$('recVal').textContent=''});
+  $('btnRecover').addEventListener('click',recoverAccess);
+  $('recKey').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();recoverAccess()}});
   $('btnTR').addEventListener('click',function(){$('trFile').click()});
   $('trFile').addEventListener('change',onTRFile);
   $('trGo').addEventListener('click',doTR);
