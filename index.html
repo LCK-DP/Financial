@@ -192,8 +192,7 @@ input:disabled{opacity:.55}
 .lockbox .fields{display:flex;flex-direction:column;gap:14px}
 .lockmark{width:44px;height:44px;border-radius:10px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center}
 .resetbox{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:.88rem;background:var(--surface)}
-body.masque .inv{filter:blur(8px);-webkit-user-select:none;user-select:none}
-body.masque .inv-line{display:none}
+body.masque .num,body.masque .inv,body.masque .dcenter,body.masque svg text,body.masque .tip{filter:blur(8px);-webkit-user-select:none;user-select:none}
 body[data-skin="sauge"]{
   --bg:#E6EEE7;--surface:#F7FBF7;--fg:#18281D;--muted:#566B5B;--line:#C9D8CB;
   --accent:#2E6B4E;--accent-fg:#FFFFFF;--gain:#17703F;--loss:#B3392C;--warn:#855700;
@@ -419,7 +418,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
     </div>
     <div class="topr">
       <button class="iconbtn" id="btnRefreshTop" type="button" aria-label="Actualiser les cours" title="Actualiser les cours"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
-      <button class="iconbtn" id="btnHideTop" type="button" aria-label="Masquer les montants investis" title="Masquer les montants investis" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button class="iconbtn" id="btnHideTop" type="button" aria-label="Masquer les montants" title="Masquer les montants" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
   </header>
   <div class="scrim" id="scrim" hidden></div>
@@ -447,7 +446,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
       <h2>Actions</h2>
       <div class="navlist">
         <button class="navlink" id="btnRefresh" type="button">Actualiser les cours</button>
-        <button class="navlink" id="btnHide" type="button" aria-pressed="false">Masquer les montants investis</button>
+        <button class="navlink" id="btnHide" type="button" aria-pressed="false">Masquer les montants</button>
         <button class="navlink" id="btnExport" type="button">Exporter une copie chiffrée</button>
         <button class="navlink" id="btnImport" type="button">Importer une copie</button>
         <button class="navlink" id="btnTR" type="button">Import Trade Republic</button>
@@ -1103,7 +1102,7 @@ function bump(){
 }
 function applyHide(){
   document.body.classList.toggle('masque',hideAmounts);
-  var b=$('btnHide'),t=$('btnHideTop'),lab=hideAmounts?'Afficher les montants investis':'Masquer les montants investis';
+  var b=$('btnHide'),t=$('btnHideTop'),lab=hideAmounts?'Afficher les montants':'Masquer les montants';
   b.textContent=lab;
   b.setAttribute('aria-pressed',String(hideAmounts));
   t.setAttribute('aria-pressed',String(hideAmounts));
@@ -1767,7 +1766,7 @@ function renderGoals(){
     box.append(h('div',{class:'goal'},
       h('div',{class:'gh'},h('span',{class:'gn'},g.name),h('span',{class:'num'},eur(Math.min(v,g.target),0)+' sur '+eur(g.target,0)+' · '+pct0(ratio))),
       h('div',{class:'meter',role:'img','aria-label':g.name+' : '+pct0(ratio)+' atteint'},h('i',{style:{width:(ratio*100).toFixed(1)+'%'}})),
-      h('div',{class:'gs'},h('span',{},line),acts)));
+      h('div',{class:'gs'},h('span',{class:'num'},line),acts)));
   });
 }
 function openGoalForm(id){
@@ -1846,14 +1845,14 @@ function renderEch(){
     grid.append(h('div',{class:'calm'+(c.sum>0?' on':'')},h('span',{class:'u'},monthLabel(c.d)),h('strong',{class:'num'},c.sum>0?eur(c.sum,2):'—'),c.names.length?h('span',{class:'u'},c.names.join(', ')):null));
   });
   next.append(h('h3',{},'Intérêts attendus mois par mois'),grid,
-    h('p',{class:'hint'},tot>0?'Total sur 12 mois : '+eur(tot,2)+' (avant impôts et prélèvements).':'Renseignez l\'échéance et le coupon des obligations pour voir ici les mois de versement.'));
+    h('p',{class:'hint num'},tot>0?'Total sur 12 mois : '+eur(tot,2)+' (avant impôts et prélèvements).':'Renseignez l\'échéance et le coupon des obligations pour voir ici les mois de versement.'));
   next.append(h('h3',{class:'pad'},'Prochains versements'));
   ev.slice(0,6).forEach(function(x){next.append(h('div',{class:'evt'},h('span',{},h('span',{class:'num u'},fmtDay(x.d)+' · '),x.label),h('span',{class:'num'},eur(x.amt,2)+' · '+inDays(daysUntil(x.d)))))});
   var soon=ev.filter(function(x){return daysUntil(x.d)<=30});
   if(soon.length){
     var x=soon[0];
     bar.hidden=false;
-    bar.append(h('span',{},'Rappel : '+x.label+' '+inDays(daysUntil(x.d))+' ('+fmtDay(x.d)+'), '+eur(x.amt,2)+'.'+(soon.length>1?' Et '+(soon.length-1)+' autre'+(soon.length>2?'s':'')+' dans le mois.':'')),
+    bar.append(h('span',{class:'num'},'Rappel : '+x.label+' '+inDays(daysUntil(x.d))+' ('+fmtDay(x.d)+'), '+eur(x.amt,2)+'.'+(soon.length>1?' Et '+(soon.length-1)+' autre'+(soon.length>2?'s':'')+' dans le mois.':'')),
       h('span',{class:'actions'},h('button',{class:'btn small',type:'button',onclick:function(){goTo('sec-echeances')}},'Voir')));
   }
   var tbl=$('echTable');tbl.replaceChildren();
