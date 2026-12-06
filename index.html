@@ -190,8 +190,8 @@ input:disabled{opacity:.55}
 .lockbox .fields{display:flex;flex-direction:column;gap:14px}
 .lockmark{width:44px;height:44px;border-radius:10px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center}
 .resetbox{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:.88rem;background:var(--surface)}
-body.masque :is(.num,.price,.pct,.pru,.u,.legend .p,.vzamt){filter:blur(8px);-webkit-user-select:none;user-select:none}
-body.masque .price{pointer-events:none}
+body.masque .inv{filter:blur(8px);-webkit-user-select:none;user-select:none}
+body.masque .inv-line{display:none}
 body[data-skin="sauge"]{
   --bg:#E6EEE7;--surface:#F7FBF7;--fg:#18281D;--muted:#566B5B;--line:#C9D8CB;
   --accent:#2E6B4E;--accent-fg:#FFFFFF;--gain:#17703F;--loss:#B3392C;--warn:#855700;
@@ -397,7 +397,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
     </div>
     <div class="topr">
       <button class="iconbtn" id="btnRefreshTop" type="button" aria-label="Actualiser les cours" title="Actualiser les cours"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
-      <button class="iconbtn" id="btnHideTop" type="button" aria-label="Masquer les montants" title="Masquer les montants" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button class="iconbtn" id="btnHideTop" type="button" aria-label="Masquer les montants investis" title="Masquer les montants investis" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
   </header>
   <div class="scrim" id="scrim" hidden></div>
@@ -423,7 +423,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
       <h2>Actions</h2>
       <div class="navlist">
         <button class="navlink" id="btnRefresh" type="button">Actualiser les cours</button>
-        <button class="navlink" id="btnHide" type="button" aria-pressed="false">Masquer les montants</button>
+        <button class="navlink" id="btnHide" type="button" aria-pressed="false">Masquer les montants investis</button>
         <button class="navlink" id="btnExport" type="button">Exporter une copie chiffrée</button>
         <button class="navlink" id="btnImport" type="button">Importer une copie</button>
         <button class="navlink" id="btnTR" type="button">Import Trade Republic</button>
@@ -503,7 +503,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
   <p class="datebar" id="today"></p>
   <section class="summary" id="sec-resume" aria-label="Résumé du portefeuille">
     <div class="stat main"><span class="lbl">Valeur totale</span><strong class="big num" id="tVal">0 €</strong></div>
-    <div class="stat"><span class="lbl">Montant investi</span><span class="mid num" id="tCost">0 €</span></div>
+    <div class="stat"><span class="lbl">Montant investi</span><span class="mid num inv" id="tCost">0 €</span></div>
     <div class="stat"><span class="lbl">Plus-value latente</span><span class="mid num" id="tPv">0 €</span><span class="sub num" id="tPct"></span></div>
   </section>
 
@@ -520,7 +520,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
     <div class="toolbar"><h2>Évolution de la valeur</h2><div class="chips" id="evoRange" role="group" aria-label="Période"></div></div>
     <div class="keys" id="evoKeys" hidden>
       <span class="key"><i class="kl" style="background:var(--accent)"></i>Valeur du portefeuille</span>
-      <span class="key"><i class="kl" style="background:var(--muted)"></i>Montant investi</span>
+      <span class="key inv-line"><i class="kl" style="background:var(--muted)"></i>Montant investi</span>
     </div>
     <div class="vz" id="evo"></div>
     <p class="hint" id="evoNote"></p>
@@ -995,7 +995,7 @@ function bump(){
 }
 function applyHide(){
   document.body.classList.toggle('masque',hideAmounts);
-  var b=$('btnHide'),t=$('btnHideTop'),lab=hideAmounts?'Afficher les montants':'Masquer les montants';
+  var b=$('btnHide'),t=$('btnHideTop'),lab=hideAmounts?'Afficher les montants investis':'Masquer les montants investis';
   b.textContent=lab;
   b.setAttribute('aria-pressed',String(hideAmounts));
   t.setAttribute('aria-pressed',String(hideAmounts));
@@ -1292,7 +1292,7 @@ function rowEl(p,editable){
       h('div',{class:'nm'},p.name),
       h('div',{class:'sub'},h('span',{class:'dot '+p.env}),labelOf(p),p.ref?h('span',{class:'ref'},p.ref):null)),
     h('div',{class:'num','data-label':p.env==='obl'?'Valeur faciale':'Quantité'},p.env==='obl'?eur(p.qty,0):fmtQty(p.qty),h('span',{class:'u'},p.env==='obl'?' nominal':' '+unitOf(p))),
-    h('div',{class:'num','data-label':'Investi'},eur(p.cost),h('div',{class:'pru'},p.env==='obl'?'Achat à '+pct1(pru*100):'PRU '+fmtUnit(pru))),
+    h('div',{class:'num inv','data-label':'Investi'},eur(p.cost),h('div',{class:'pru'},p.env==='obl'?'Achat à '+pct1(pru*100):'PRU '+fmtUnit(pru))),
     priceCell(p,editable,auto),
     h('div',{class:'num strong','data-label':'Valeur'},eur(c.value)),
     h('div',{class:'num '+(gain?'gain':'loss'),'data-label':'Plus-value'},signedEur(c.pv),h('div',{class:'pct '+(gain?'gain':'loss')},c.pct==null?'—':signedPct(c.pct))),
@@ -1341,8 +1341,8 @@ function mkTip(box){
     hide:function(){tip.hidden=true}
   };
 }
-function tipRow(label,val,swatch){
-  return h('div',{class:'tr'},h('span',{},swatch?h('i',{class:'kl',style:{background:swatch,marginRight:'8px',verticalAlign:'middle'}}):null,label),h('span',{class:'num'},val));
+function tipRow(label,val,swatch,cls){
+  return h('div',{class:'tr'+(cls?' '+cls:'')},h('span',{},swatch?h('i',{class:'kl',style:{background:swatch,marginRight:'8px',verticalAlign:'middle'}}):null,label),h('span',{class:'num'},val));
 }
 
 var RANGES=[{k:'1m',label:'1 mois',days:31},{k:'1y',label:'1 an',days:366},{k:'all',label:'Tout',days:0}];
@@ -1387,14 +1387,14 @@ function renderEvo(){
   });
   function path(key){return pts.map(function(p,i){return (i?'L':'M')+X(xs[i]).toFixed(1)+','+Y(p[key]).toFixed(1)}).join('')}
   svg.append(sv('path',{d:path('v')+'L'+X(x1).toFixed(1)+','+(m.t+ih)+'L'+X(x0).toFixed(1)+','+(m.t+ih)+'Z',fill:'var(--accent)',opacity:.1}));
-  svg.append(sv('path',{d:path('c'),fill:'none',stroke:'var(--muted)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  svg.append(sv('path',{class:'inv-line',d:path('c'),fill:'none',stroke:'var(--muted)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
   svg.append(sv('path',{d:path('v'),fill:'none',stroke:'var(--accent)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
   var last=pts[pts.length-1];
   svg.append(sv('circle',{cx:X(x1),cy:Y(last.v),r:4,fill:'var(--accent)',stroke:'var(--surface)','stroke-width':2}));
   svg.append(sv('text',{class:'endl num',x:X(x1),y:Y(last.v)-10,'text-anchor':'end'},eur(last.v,0)));
   var cross=sv('line',{y1:m.t,y2:m.t+ih,stroke:'var(--muted)','stroke-width':1,visibility:'hidden'});
   var dv=sv('circle',{r:4.5,fill:'var(--accent)',stroke:'var(--surface)','stroke-width':2,visibility:'hidden'});
-  var dc=sv('circle',{r:4.5,fill:'var(--muted)',stroke:'var(--surface)','stroke-width':2,visibility:'hidden'});
+  var dc=sv('circle',{class:'inv-line',r:4.5,fill:'var(--muted)',stroke:'var(--surface)','stroke-width':2,visibility:'hidden'});
   svg.append(cross,dc,dv);
   var hit=sv('rect',{x:m.l,y:m.t,width:iw,height:ih,fill:'transparent'});
   svg.append(hit);
@@ -1409,14 +1409,14 @@ function renderEvo(){
     dv.setAttribute('cx',cx);dv.setAttribute('cy',Y(p.v));dv.setAttribute('visibility','visible');
     dc.setAttribute('cx',cx);dc.setAttribute('cy',Y(p.c));dc.setAttribute('visibility','visible');
     var pv=p.v-p.c;
-    tip.show([h('div',{class:'td'},longDay(p.d)),tipRow('Valeur',eur(p.v,0),'var(--accent)'),tipRow('Investi',eur(p.c,0),'var(--muted)'),tipRow('Plus-value',signedEur(pv))],cx*(r.width/W));
+    tip.show([h('div',{class:'td'},longDay(p.d)),tipRow('Valeur',eur(p.v,0),'var(--accent)'),tipRow('Investi',eur(p.c,0),'var(--muted)','inv-line'),tipRow('Plus-value',signedEur(pv))],cx*(r.width/W));
   }
   function out(){cross.setAttribute('visibility','hidden');dv.setAttribute('visibility','hidden');dc.setAttribute('visibility','hidden');tip.hide()}
   hit.addEventListener('pointermove',at);hit.addEventListener('pointerdown',at);hit.addEventListener('pointerleave',out);
   var thead=h('thead',{},h('tr',{},h('th',{},'Date'),h('th',{},'Valeur'),h('th',{},'Investi'),h('th',{},'Plus-value')));
   var tb=h('tbody',{});
   pts.slice(-40).reverse().forEach(function(p){
-    tb.append(h('tr',{},h('td',{},fmtDay(p.d)),h('td',{class:'num'},eur(p.v,0)),h('td',{class:'num'},eur(p.c,0)),h('td',{class:'num'},signedEur(p.v-p.c))));
+    tb.append(h('tr',{},h('td',{},fmtDay(p.d)),h('td',{class:'num'},eur(p.v,0)),h('td',{class:'num inv'},eur(p.c,0)),h('td',{class:'num'},signedEur(p.v-p.c))));
   });
   tbl.append(thead,tb);
 }
