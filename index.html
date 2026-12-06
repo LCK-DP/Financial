@@ -363,6 +363,10 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .goal .gs{display:flex;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;font-size:.86rem;color:var(--muted)}
 .steps{margin:6px 0 0;padding-left:20px;display:grid;gap:6px;font-size:.9rem}
 .evt{display:flex;gap:10px 16px;flex-wrap:wrap;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.calm{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0}
+.calm.on{border-color:var(--accent)}
+.calm .u{overflow-wrap:anywhere;text-transform:capitalize}
 </style>
 </head>
 <body>
@@ -380,6 +384,14 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
       <p class="err" id="lockErr" role="alert" hidden></p>
       <button class="btn primary" id="lockGo" type="submit">Déverrouiller</button>
     </div>
+    <details class="more" id="restoreBox" hidden>
+      <summary>J'ai déjà des données synchronisées</summary>
+      <div class="fields">
+        <p class="hint">Saisissez votre code d'accès ci-dessus (le même que sur l'autre appareil), puis l'adresse de votre relais.</p>
+        <label for="rsRelay">Adresse du relais<input id="rsRelay" type="url" placeholder="https://nom.compte.workers.dev" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <button type="button" class="btn" id="btnRestore">Restaurer mes données</button>
+      </div>
+    </details>
     <div id="lockForgotRow"><button type="button" class="link" id="lockForgot">Code oublié ?</button></div>
     <div class="resetbox" id="resetBox" hidden>
       <div id="recBox" hidden>
@@ -455,6 +467,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
   </div>
   <div id="backupBar" class="notice" hidden></div>
   <div id="echBar" class="notice" hidden></div>
+  <div id="syncBar" class="notice" hidden></div>
   <div id="importBar" class="notice" hidden></div>
 
   <section id="settings" class="form" hidden aria-label="Réglages">
@@ -494,6 +507,25 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
         <p class="hint">Notez-la maintenant : elle ne sera plus affichée. Si vous en créez une nouvelle, l'ancienne cesse de fonctionner.</p>
         <div class="actions"><button class="btn small" id="btnRecCopy" type="button">Copier</button><button class="btn small primary" id="btnRecDone" type="button">J'ai noté la clé</button></div>
       </div>
+    </div>
+    <div class="set" id="syncSet">
+      <h2>Synchronisation chiffrée entre appareils</h2>
+      <p class="hint">Garde sur votre relais Cloudflare une copie de vos données, déjà chiffrée par votre code. Elle permet de retrouver vos données sur un autre appareil ou dans l'icône de l'écran d'accueil, avec le même code, et de ne plus les perdre. Le relais ne voit que du texte illisible sans votre code.</p>
+      <p class="hint" id="syncState" role="status"></p>
+      <div class="actions">
+        <button class="btn" id="btnSyncOn" type="button">Activer la synchronisation</button>
+        <button class="btn" id="btnSyncNow" type="button" hidden>Synchroniser maintenant</button>
+        <button class="btn ghost" id="btnSyncOff" type="button" hidden>Désactiver</button>
+        <button class="btn ghost" id="btnSyncWipe" type="button" hidden>Désactiver et effacer la copie du relais</button>
+      </div>
+      <details class="more"><summary>Préparer le relais (une seule fois)</summary>
+        <ol class="steps">
+          <li>Dans Cloudflare, ouvrez « Storage et bases de données » puis « KV », et créez un espace nommé <strong>portefeuille</strong> (les libellés peuvent varier un peu).</li>
+          <li>Ouvrez votre Worker, puis « Liaisons » (Bindings) et « Ajouter » : choisissez « Espace de noms KV », nom de variable <strong>VAULT</strong>, espace <strong>portefeuille</strong>, puis enregistrez.</li>
+          <li>Remplacez le code du Worker par la dernière version de relais-cours.js et cliquez sur « Deploy ».</li>
+          <li>Revenez ici et cliquez sur « Activer la synchronisation ».</li>
+        </ol>
+      </details>
     </div>
     <div class="set" id="install">
       <h2>Installer sur l'écran d'accueil</h2>
@@ -615,7 +647,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
     <h2>Échéances et coupons des obligations</h2>
     <div id="echNext"></div>
     <div class="tablewrap"><table class="trtable" id="echTable" style="min-width:640px"></table></div>
-    <p class="hint">Estimations simples, hors fiscalité : le coupon est supposé annuel et versé à la date anniversaire de l'échéance, et le rendement à l'échéance est une approximation, non affichée à moins de 3 mois de l'échéance. Renseignez l'échéance et le coupon en modifiant la ligne de l'obligation.</p>
+    <p class="hint">Estimations simples, hors fiscalité : les coupons sont supposés versés à intervalle régulier en partant de la date d'échéance, et le rendement à l'échéance est une approximation, non affichée à moins de 3 mois de l'échéance. Renseignez l'échéance et le coupon en modifiant la ligne de l'obligation.</p>
   </section>
 
   <section class="pos" id="sec-positions" aria-label="Positions">
@@ -639,6 +671,7 @@ ul.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
         <label for="fPrice"><span id="lPrice">Cours actuel (€)</span><input id="fPrice" type="text" inputmode="decimal" autocomplete="off" placeholder="Vide : montant investi ÷ quantité"></label>
         <label for="fMat" id="matWrap" hidden>Échéance (date de remboursement)<input id="fMat" type="date"></label>
         <label for="fCoupon" id="cpnWrap" hidden>Coupon annuel (% de la valeur faciale)<input id="fCoupon" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex. 3,25"></label>
+        <label for="fFreq" id="frqWrap" hidden>Versement des coupons<select id="fFreq"><option value="1">Une fois par an</option><option value="2">Deux fois par an</option><option value="4">Chaque trimestre</option><option value="12">Chaque mois</option></select></label>
       </div>
       <div class="searchbox" id="searchBox" hidden>
         <div class="row2">
@@ -782,6 +815,8 @@ var allocBy='env',evoRange='all',apport='',confirmDiv=null,drawerOpen=false,last
 var editingId=null,confirmId=null,pendingImport=null;
 var fails={},refreshing=false,lastTry=0,storageOk=true;
 var vaultRk=null,recovered=false;
+var LS_SYNC='portefeuille.sync';
+var syncOn=false,syncId=null,syncBase=null,syncDirty=false,syncTimer=null,latestBlob=null,syncBusy=false,syncConflict=null,syncMsg='',syncBad=false,lastPush=0;
 var key=null,secret=null,vaultSalt=null,unlocked=false,lockMode='unlock',hideAmounts=false,idleTimer=null,hiddenAt=0,writeChain=Promise.resolve();
 
 function demoData(){
@@ -790,7 +825,7 @@ function demoData(){
     {id:'d1',env:'pea',name:'ETF actions monde',ref:'',qty:12,cost:1180.8,price:104.15,priceAt:iso,auto:false},
     {id:'d2',env:'cto',name:'Action industrielle',ref:'',qty:5,cost:1060,price:198.6,priceAt:iso,auto:false},
     {id:'d3',env:'crypto',name:'Bitcoin',ref:'BTC',qty:0.015,cost:618,price:62000,priceAt:iso,auto:true},
-    {id:'d4',env:'obl',name:'Obligation d\'État',ref:'',qty:10000,cost:9850,price:1.002,priceAt:iso,auto:false,nominal:true,maturity:ymd(new Date(Date.now()+1100*864e5)),coupon:3},
+    {id:'d4',env:'obl',name:'Obligation d\'État',ref:'',qty:10000,cost:9850,price:1.002,priceAt:iso,auto:false,nominal:true,maturity:ymd(new Date(Date.now()+1100*864e5)),coupon:3,freq:2},
     {id:'d5',env:'nc',name:'Parts de fonds non coté',ref:'',qty:3,cost:1500,price:520,priceAt:iso,auto:false},
     {id:'d6',env:'or',name:'Napoléon 20 francs',ref:'',qty:5,cost:1900,price:413.4,priceAt:iso,auto:true,goldKind:'physique',coin:'napo20',fineG:5.806,premium:0},
     {id:'d7',env:'or',name:'ETC or physique',ref:'',qty:20,cost:1300,price:68.9,priceAt:iso,auto:false,goldKind:'etf'}
@@ -826,6 +861,7 @@ function curHist(){return mode==='demo'?demoHist():history}
 function curTargets(){return mode==='demo'?DEMO_TGT:targets}
 function curDivs(){return mode==='demo'?demoDivs():dividends}
 function hasTargets(t){return !!t&&ORDER.some(function(k){return t[k]>0})}
+var FREQ_LBL={1:'(annuel)',2:'(semestriel)',4:'(trimestriel)',12:'(mensuel)'};
 var RE_DAY=/^\d{4}-\d{2}-\d{2}$/;
 function cleanHist(a){
   var map={};
@@ -928,20 +964,22 @@ function readVault(){
   }catch(e){return null}
 }
 function vaultJson(salt,rec){return JSON.stringify({v:3,salt:salt,iv:rec.iv,data:rec.data,rk:vaultRk||undefined})}
-function persist(){
+function persist(user){
   if(!key)return;
   var k=key,salt=vaultSalt;
   snap();
   var data=JSON.parse(JSON.stringify(payload()));
   writeChain=writeChain.then(function(){return seal(k,data)}).then(function(rec){
     localStorage.setItem(LS_VAULT,vaultJson(salt,rec));
+    latestBlob={salt:salt,iv:rec.iv,data:rec.data};
+    syncNote(user);
     if(!storageOk){storageOk=true;renderNotice()}
   }).catch(function(){
     storageOk=false;renderNotice();
     toast('Enregistrement impossible dans ce navigateur. Exportez une copie.');
   });
 }
-function save(){try{localStorage.setItem(LS_CHG,new Date().toISOString())}catch(e){}persist();render()}
+function save(){try{localStorage.setItem(LS_CHG,new Date().toISOString())}catch(e){}persist(true);render()}
 
 /* ---------- access code ---------- */
 function tries(){try{return JSON.parse(localStorage.getItem(LS_TRY)||'{}')}catch(e){return {}}}
@@ -962,7 +1000,7 @@ function createVault(code){
       var saltB=b64(salt);
       vaultRk=null;
       localStorage.setItem(LS_VAULT,vaultJson(saltB,rec));
-      key=k;secret=code;vaultSalt=saltB;loadPayload(null);
+      key=k;secret=code;vaultSalt=saltB;loadPayload(null);latestBlob={salt:saltB,iv:rec.iv,data:rec.data};
     });
   });
 }
@@ -971,7 +1009,7 @@ function unlockWith(code){
   if(!rec)return Promise.reject(new Error('coffre absent'));
   return deriveKey(code,unb64(rec.salt)).then(function(k){
     return unseal(k,rec).then(function(obj){
-      key=k;secret=code;vaultSalt=rec.salt;vaultRk=rec.rk&&rec.rk.salt&&rec.rk.iv&&rec.rk.data?rec.rk:null;
+      key=k;secret=code;vaultSalt=rec.salt;vaultRk=rec.rk&&rec.rk.salt&&rec.rk.iv&&rec.rk.data?rec.rk:null;latestBlob={salt:rec.salt,iv:rec.iv,data:rec.data};
       loadPayload(obj);
     });
   });
@@ -982,6 +1020,8 @@ function busy(b){
   $('lockGo').textContent=b?'Vérification…':(lockMode==='setup'?'Créer le code':'Déverrouiller');
 }
 function showLock(){
+  if(syncOn&&syncId&&syncDirty&&latestBlob)syncPush();
+  clearTimeout(syncTimer);syncId=null;latestBlob=null;syncConflict=null;syncBase=null;syncOn=false;syncDirty=false;
   unlocked=false;key=null;secret=null;vaultSalt=null;vaultRk=null;recovered=false;loadPayload(null);closeDrawer(true);
   $('recShow').hidden=true;$('recVal').textContent='';$('recKey').value='';
   pendingImport=null;editingId=null;confirmId=null;confirmDiv=null;confirmGoal=null;goalEditing=null;mode='real';filter='all';fails={};allocBy='env';evoRange='all';apport='';
@@ -1003,6 +1043,7 @@ function showLock(){
   $('lockWrap2').hidden=!setup;
   $('lockHint').hidden=!setup;
   $('lockForgotRow').hidden=lockMode!=='unlock';
+  $('restoreBox').hidden=lockMode!=='setup';
   var vr=readVault(),hasRk=!!(vr&&vr.rk);
   $('recBox').hidden=!hasRk;$('recNone').hidden=hasRk;
   $('lockCode').autocomplete=setup?'new-password':'current-password';
@@ -1017,12 +1058,14 @@ function showLock(){
 }
 function enter(){
   unlocked=true;busy(false);
+  hideAmounts=true;applyHide();
   if(!lsGet(LS_BASE)){try{localStorage.setItem(LS_BASE,new Date().toISOString())}catch(e){}}
   $('lockCode').value='';$('lockCode2').value='';
   $('lock').hidden=true;$('app').hidden=false;
   mode='real';
   if(positions.length){snap();persist()}
   render();
+  loadSync();
   bump();
   window.scrollTo(0,0);
   if(positions.some(function(p){return p.auto&&isAutoEnv(p.env)}))refresh(true);
@@ -1247,7 +1290,7 @@ function renderAlloc(){
   var R=82,CIRC=2*Math.PI*R,acc=0,gap=parts.length>1?2.5:0;
   var svg=sv('svg',{viewBox:'0 0 220 220',role:'img','aria-label':'Répartition du patrimoine : '+parts.map(function(p){return p.label+' '+pct0(p.share)}).join(', ')});
   svg.append(sv('circle',{cx:110,cy:110,r:R,fill:'none',stroke:'var(--line)','stroke-width':30,opacity:.5}));
-  var cLabel=h('div',{class:'dl'},'Total'),cVal=h('div',{class:'dv num'},eur(total,0)),cPct=h('div',{class:'dp num'},parts.length+(parts.length>1?' lignes':' ligne'));
+  var cLabel=h('div',{class:'dl'},'Total'),cVal=h('div',{class:'dv num inv'},eur(total,0)),cPct=h('div',{class:'dp num'},parts.length+(parts.length>1?' lignes':' ligne'));
   var circles=[],items=[];
   function focus(i){
     box.classList.toggle('hl',i!=null);
@@ -1272,7 +1315,7 @@ function renderAlloc(){
     var li=h('li',{onpointerenter:function(){focus(i)},onpointerleave:function(){focus(null)}},
       h('span',{class:'dot',style:{background:p.color}}),
       h('span',{},p.label),
-      h('span',{class:'v num'},eur(p.value,0)),
+      h('span',{class:'v num inv'},eur(p.value,0)),
       h('span',{class:'p num'},pct0(p.share)));
     items.push(li);leg.append(li);
   });
@@ -1358,7 +1401,7 @@ function rowEl(p,editable){
   return h('div',{class:'row'},
     h('div',{class:'c-name'},
       h('div',{class:'nm'},p.name),
-      h('div',{class:'sub'},h('span',{class:'dot '+p.env}),labelOf(p),p.ref?h('span',{class:'ref'},p.ref):null,p.maturity?h('span',{class:'ref'},'éch. '+fmtDay(p.maturity)+(p.coupon>0?' · coupon '+pct1(p.coupon):'')):null)),
+      h('div',{class:'sub'},h('span',{class:'dot '+p.env}),labelOf(p),p.ref?h('span',{class:'ref'},p.ref):null,p.maturity?h('span',{class:'ref'},'éch. '+fmtDay(p.maturity)+(p.coupon>0?' · coupon '+pct1(p.coupon)+' '+FREQ_LBL[p.freq||1]:'')):null)),
     h('div',{class:'num','data-label':p.env==='obl'?'Valeur faciale':'Quantité'},p.env==='obl'?eur(p.qty,0):fmtQty(p.qty),h('span',{class:'u'},p.env==='obl'?' nominal':' '+unitOf(p))),
     h('div',{class:'num inv','data-label':'Investi'},eur(p.cost),h('div',{class:'pru'},p.env==='obl'?'Achat à '+pct1(pru*100):'PRU '+fmtUnit(pru))),
     priceCell(p,editable,auto),
@@ -1759,23 +1802,53 @@ function nextCoupon(mat){
   if(d<n)d=new Date(n.getFullYear()+1,m.getMonth(),m.getDate(),12);
   return ymd(d);
 }
+function addMonths(d,n,day){
+  var t=new Date(d.getFullYear(),d.getMonth()+n,1,12),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();
+  t.setDate(Math.min(day,last));
+  return t;
+}
+function couponDates(p,from,to){
+  var out=[];
+  if(!p.maturity||!(p.coupon>0))return out;
+  var step=12/(p.freq||1),mat=new Date(p.maturity+'T12:00:00'),day=mat.getDate();
+  for(var k=0;k<1500;k++){
+    var d=addMonths(mat,-k*step,day);
+    if(d<from)break;
+    if(d<=to)out.push(d);
+  }
+  return out.reverse();
+}
+function monthLabel(d){return d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}
 function renderEch(){
   var bonds=current().filter(function(p){return p.env==='obl'&&(p.maturity||p.coupon>0)}),sec=$('sec-echeances'),bar=$('echBar');
   sec.hidden=!bonds.length;bar.hidden=true;bar.replaceChildren();
   if(!bonds.length)return;
-  var ev=[];
+  var now=new Date();now.setHours(12,0,0,0);
+  var end=new Date(now.getFullYear()+1,now.getMonth(),now.getDate(),12);
+  var ev=[],cal=[];
+  for(var i=0;i<12;i++){var m0=new Date(now.getFullYear(),now.getMonth()+i,1,12);cal.push({d:m0,k:m0.getFullYear()*12+m0.getMonth(),sum:0,names:[]})}
   bonds.forEach(function(p){
     if(!p.maturity)return;
+    var per=p.qty*p.coupon/100/(p.freq||1);
+    couponDates(p,now,end).forEach(function(d){
+      var key=d.getFullYear()*12+d.getMonth(),slot=cal.filter(function(c){return c.k===key})[0];
+      if(slot){slot.sum+=per;if(slot.names.indexOf(p.name)<0)slot.names.push(p.name)}
+      ev.push({d:ymd(d),label:'Coupon · '+p.name,amt:per});
+    });
     var dm=daysUntil(p.maturity);
-    if(p.coupon>0){
-      var nc=nextCoupon(p.maturity);
-      if(nc<=p.maturity&&nc!==p.maturity&&dm>0)ev.push({d:nc,label:'Coupon · '+p.name,amt:p.qty*p.coupon/100});
-    }
-    if(dm>=0)ev.push({d:p.maturity,label:'Remboursement'+(p.coupon>0?' et dernier coupon':'')+' · '+p.name,amt:p.qty*(1+(p.coupon>0?p.coupon/100:0))});
+    if(dm>=0)ev.push({d:p.maturity,label:'Remboursement · '+p.name,amt:p.qty});
   });
   ev.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
   var next=$('echNext');next.replaceChildren();
-  ev.slice(0,5).forEach(function(x){next.append(h('div',{class:'evt'},h('span',{},h('span',{class:'num u'},fmtDay(x.d)+' · '),x.label),h('span',{class:'num'},eur(x.amt,2)+' · '+inDays(daysUntil(x.d)))))});
+  var grid=h('div',{class:'cal'}),tot=0;
+  cal.forEach(function(c){
+    tot+=c.sum;
+    grid.append(h('div',{class:'calm'+(c.sum>0?' on':'')},h('span',{class:'u'},monthLabel(c.d)),h('strong',{class:'num'},c.sum>0?eur(c.sum,2):'—'),c.names.length?h('span',{class:'u'},c.names.join(', ')):null));
+  });
+  next.append(h('h3',{},'Intérêts attendus mois par mois'),grid,
+    h('p',{class:'hint'},tot>0?'Total sur 12 mois : '+eur(tot,2)+' (avant impôts et prélèvements).':'Renseignez l\'échéance et le coupon des obligations pour voir ici les mois de versement.'));
+  next.append(h('h3',{class:'pad'},'Prochains versements'));
+  ev.slice(0,6).forEach(function(x){next.append(h('div',{class:'evt'},h('span',{},h('span',{class:'num u'},fmtDay(x.d)+' · '),x.label),h('span',{class:'num'},eur(x.amt,2)+' · '+inDays(daysUntil(x.d)))))});
   var soon=ev.filter(function(x){return daysUntil(x.d)<=30});
   if(soon.length){
     var x=soon[0];
@@ -1793,12 +1866,186 @@ function renderEch(){
     tb.append(h('tr',{},
       h('td',{},h('div',{class:'nm'},p.name)),
       h('td',{class:'num'},p.maturity?fmtDay(p.maturity)+(dm>=0?' ('+inDays(dm)+')':' (échue)'):'—'),
-      h('td',{class:'num'},cpn>0?eur(p.qty*cpn/100,2)+' ('+pct1(cpn)+')':'—'),
+      h('td',{class:'num'},cpn>0?eur(p.qty*cpn/100,2)+' ('+pct1(cpn)+', '+FREQ_LBL[p.freq||1].slice(1,-1)+')':'—'),
       h('td',{class:'num'},cur!=null?pct1(Math.round(cur*100)/100):'—'),
       h('td',{class:'num'},ytm!=null?pct1(Math.round(ytm*100)/100):'—'),
       h('td',{class:'num'},eur(p.qty,0))));
   });
   tbl.append(tb);
+}
+
+/* ---------- encrypted sync through the relay ---------- */
+function b64u(buf){return b64(buf).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function deriveSyncId(code){
+  return crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveBits']).then(function(base){
+    return crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode('portefeuille-sync-id-v1'),iterations:ITER,hash:'SHA-256'},base,256);
+  }).then(b64u);
+}
+function relayReq(relay,method,path,body){
+  var ctl=typeof AbortController!=='undefined'?new AbortController():null;
+  var t=setTimeout(function(){if(ctl)ctl.abort()},15000);
+  var opt={method:method,signal:ctl?ctl.signal:undefined};
+  if(body){opt.headers={'Content-Type':'application/json'};opt.body=JSON.stringify(body)}
+  return fetch(relay+path,opt).then(function(r){
+    clearTimeout(t);
+    return r.json().catch(function(){return {}}).then(function(j){return {status:r.status,body:j||{}}});
+  },function(e){clearTimeout(t);throw e});
+}
+function syncReq(method,path,body){
+  var relay=getRelay();
+  if(!relay)return Promise.reject(new Error('relais non configuré'));
+  return relayReq(relay,method,path,body);
+}
+function syncSave(){
+  try{
+    var c={};
+    try{c=JSON.parse(lsGet(LS_SYNC)||'null')||{}}catch(e){}
+    localStorage.setItem(LS_SYNC,JSON.stringify({on:unlocked?syncOn:!!c.on,base:syncBase,dirty:syncDirty}));
+  }catch(e){}
+}
+function setSyncState(msg,bad){syncMsg=msg;syncBad=!!bad;renderSync()}
+function renderSync(){
+  var st=$('syncState');
+  if(!st)return;
+  st.textContent=syncOn?(syncMsg||'Synchronisation activée.'):(syncMsg||'Désactivée : vos données restent uniquement sur cet appareil.');
+  st.className='hint'+(syncBad?' err':'');
+  $('btnSyncOn').hidden=syncOn;$('btnSyncNow').hidden=!syncOn;$('btnSyncOff').hidden=!syncOn;$('btnSyncWipe').hidden=!syncOn;
+  var bar=$('syncBar');
+  bar.replaceChildren();
+  bar.hidden=!syncConflict||mode==='demo';
+  if(syncConflict&&mode!=='demo'){
+    bar.append(h('span',{},'Les données du relais sont différentes de celles de cet appareil. Laquelle garder ?'),
+      h('span',{class:'actions'},
+        h('button',{class:'btn small primary',type:'button',onclick:useRemote},'Utiliser celles du relais'),
+        h('button',{class:'btn small',type:'button',onclick:keepLocal},'Garder celles de cet appareil')));
+  }
+}
+function syncNote(user){
+  if(!syncOn||!syncId)return;
+  syncDirty=true;syncSave();
+  if(syncConflict)return;
+  if(user||Date.now()-lastPush>30*60000){clearTimeout(syncTimer);syncTimer=setTimeout(syncPush,user?1200:0)}
+}
+function syncPush(){
+  if(!syncOn||!syncId||!latestBlob||syncBusy||syncConflict)return Promise.resolve();
+  syncBusy=true;
+  var id=syncId;
+  return syncReq('PUT','/sync/'+id,{blob:latestBlob,base:syncBase}).then(function(r){
+    syncBusy=false;
+    if(r.status===200){syncBase=r.body.updatedAt;syncDirty=false;lastPush=Date.now();syncSave();setSyncState('Synchronisé à '+hhmm(new Date())+'.')}
+    else if(r.status===409){
+      return syncReq('GET','/sync/'+id).then(function(g){
+        if(g.status===200&&g.body.blob){syncConflict={blob:g.body.blob,rv:g.body.updatedAt};renderSync()}
+      });
+    }else if(r.status===501)setSyncState('Le relais n\'a pas encore d\'espace KV (voir « Préparer le relais »).',true);
+    else setSyncState('Synchronisation impossible (réponse '+r.status+').',true);
+  },function(){syncBusy=false;setSyncState('Hors connexion : la synchronisation se fera plus tard.',true)});
+}
+function applyRemote(blob,rv){
+  var kp=blob.salt===vaultSalt?Promise.resolve(key):deriveKey(secret,unb64(blob.salt));
+  return kp.then(function(kk){
+    return unseal(kk,blob).then(function(obj){
+      loadPayload(obj);key=kk;vaultSalt=blob.salt;
+      localStorage.setItem(LS_VAULT,vaultJson(blob.salt,blob));
+      latestBlob={salt:blob.salt,iv:blob.iv,data:blob.data};
+      syncBase=rv;syncDirty=false;syncSave();
+      render();
+    });
+  });
+}
+function useRemote(){
+  var c=syncConflict;
+  if(!c)return;
+  applyRemote(c.blob,c.rv).then(function(){syncConflict=null;setSyncState('Données du relais chargées.');toast('Données du relais chargées.')},function(){
+    syncConflict=null;setSyncState('Les données du relais sont chiffrées avec un autre code : synchronisation en pause.',true);
+  });
+}
+function keepLocal(){
+  var c=syncConflict;
+  if(!c)return;
+  syncBase=c.rv;syncConflict=null;syncDirty=true;syncSave();renderSync();syncPush();
+}
+function syncPull(){
+  if(!syncOn||!syncId||mode==='demo')return Promise.resolve();
+  var id=syncId;
+  return syncReq('GET','/sync/'+id).then(function(r){
+    if(r.status===404){if(positions.length){syncBase=null;return syncPush()}return}
+    if(r.status===501)return setSyncState('Le relais n\'a pas encore d\'espace KV (voir « Préparer le relais »).',true);
+    if(r.status!==200||!r.body.blob)return setSyncState('Synchronisation impossible (réponse '+r.status+').',true);
+    var rv=r.body.updatedAt;
+    if(rv===syncBase){if(syncDirty)return syncPush();setSyncState('Synchronisé.');return}
+    if(syncDirty||syncBase==null){syncConflict={blob:r.body.blob,rv:rv};return renderSync()}
+    return applyRemote(r.body.blob,rv).then(function(){setSyncState('Synchronisé à '+hhmm(new Date())+'.');toast('Données mises à jour depuis le relais.')},function(){
+      setSyncState('Les données du relais sont chiffrées avec un autre code : synchronisation en pause.',true);
+    });
+  },function(){setSyncState('Hors connexion : données de cet appareil utilisées.',true)});
+}
+function loadSync(){
+  var cfg={};
+  try{cfg=JSON.parse(lsGet(LS_SYNC)||'null')||{}}catch(e){}
+  syncOn=!!cfg.on&&!!getRelay();syncBase=cfg.base||null;syncDirty=!!cfg.dirty;syncMsg='';syncBad=false;
+  renderSync();
+  if(!syncOn)return;
+  deriveSyncId(secret).then(function(id){
+    if(!unlocked)return;
+    syncId=id;
+    return syncPull();
+  });
+}
+function syncEnable(){
+  if(!getRelay())return setSyncState('Enregistrez d\'abord l\'adresse du relais ci-dessus.',true);
+  setSyncState('Activation en cours…');
+  deriveSyncId(secret).then(function(id){
+    return syncReq('GET','/sync/'+id).then(function(r){
+      if(r.status===501)return setSyncState('Le relais n\'a pas encore d\'espace KV (voir « Préparer le relais »).',true);
+      if(r.status!==200&&r.status!==404)return setSyncState('Le relais ne répond pas comme prévu (réponse '+r.status+'). Mettez à jour son code.',true);
+      syncOn=true;syncId=id;syncBase=null;syncDirty=true;syncSave();
+      if(r.status===200&&r.body.blob){syncConflict={blob:r.body.blob,rv:r.body.updatedAt};setSyncState('Des données existent déjà sur le relais : choisissez ci-dessus.');return}
+      return syncPush();
+    });
+  }).catch(function(){setSyncState('Relais injoignable : testez-le d\'abord.',true)});
+}
+function syncOff(wipe){
+  var id=syncId,p=wipe&&id?syncReq('DELETE','/sync/'+id).catch(function(){}):Promise.resolve();
+  p.then(function(){
+    syncOn=false;syncId=null;syncBase=null;syncDirty=false;syncConflict=null;syncSave();
+    setSyncState(wipe?'Désactivée et copie du relais effacée.':'Désactivée : la copie reste sur le relais.');
+  });
+}
+function syncRekey(){
+  if(!syncOn||!syncId||!latestBlob)return Promise.resolve();
+  var old=syncId;
+  return deriveSyncId(secret).then(function(id){
+    syncId=id;
+    return syncReq('PUT','/sync/'+id,{blob:latestBlob,base:null});
+  }).then(function(r){
+    if(r.status===200){syncBase=r.body.updatedAt;syncDirty=false;syncSave();return syncReq('DELETE','/sync/'+old)}
+    syncDirty=true;syncSave();
+  }).catch(function(){syncDirty=true;syncSave()});
+}
+function restoreRemote(){
+  var code=$('lockCode').value,relay=$('rsRelay').value.trim().replace(/\/+$/,''),blob,rv;
+  $('lockErr').hidden=true;
+  if(code.length<6)return lockError('Saisissez d\'abord votre code d\'accès (le même que sur l\'autre appareil).');
+  if(!validRelay(relay))return lockError('Adresse du relais attendue : https://nom.compte.workers.dev');
+  busy(true);
+  deriveSyncId(code).then(function(id){return relayReq(relay,'GET','/sync/'+id)}).then(function(r){
+    if(r.status===404)throw new Error('Aucune donnée synchronisée trouvée pour ce code et ce relais.');
+    if(r.status===501)throw new Error('Ce relais n\'a pas d\'espace KV : mettez à jour son code.');
+    if(r.status!==200||!r.body.blob)throw new Error('Réponse inattendue du relais ('+r.status+').');
+    blob=r.body.blob;rv=r.body.updatedAt;
+    return deriveKey(code,unb64(blob.salt));
+  }).then(function(k){
+    return unseal(k,blob).then(function(obj){
+      localStorage.setItem(LS_VAULT,JSON.stringify({v:3,salt:blob.salt,iv:blob.iv,data:blob.data}));
+      localStorage.setItem(LS_RELAY,relay);
+      localStorage.setItem(LS_SYNC,JSON.stringify({on:true,base:rv,dirty:false}));
+      key=k;secret=code;vaultSalt=blob.salt;vaultRk=null;loadPayload(obj);latestBlob={salt:blob.salt,iv:blob.iv,data:blob.data};
+    });
+  }).then(function(){enter()},function(e){
+    busy(false);
+    lockError(e&&e.name==='OperationError'?'Les données sont chiffrées avec un autre code.':String((e&&e.message)||'Restauration impossible.'));
+  });
 }
 
 /* ---------- backup info & install ---------- */
@@ -1858,7 +2105,7 @@ function syncForm(){
   var obl=k==='obl';
   $('lQty').textContent=obl?'Valeur faciale totale (€)':gold&&physique&&gs.piece?'Nombre de pièces':'Quantité ('+unit+')';
   $('lCost').textContent=obl?'Prix d\'achat total payé (€, frais compris)':'Montant investi au total (€)';
-  $('matWrap').hidden=!obl;$('cpnWrap').hidden=!obl;
+  $('matWrap').hidden=!obl;$('cpnWrap').hidden=!obl;$('frqWrap').hidden=!obl;
   $('lPrice').textContent=obl?'Cours actuel (% de la valeur faciale)':'Cours actuel (€)';
   $('lRef').textContent=k==='crypto'?'Symbole ou identifiant CoinGecko (ex. BTC)'
     :quote?'ISIN ou ticker (ex. IE00B4L5Y983 ou CW8.PA)'+(auto?', obligatoire pour le cours automatique':'')
@@ -1906,7 +2153,7 @@ function openForm(id){
   $('fGold').value=p&&p.env==='or'?(p.goldKind||'physique'):'physique';
   $('fCoin').value=p&&p.env==='or'?(p.coin||'lingot_g'):'napo20';
   $('fPrem').value=p&&p.premium?fmtIn(p.premium):'';
-  $('fMat').value=p&&p.maturity?p.maturity:'';$('fCoupon').value=p&&p.coupon>0?fmtIn(p.coupon):'';
+  $('fMat').value=p&&p.maturity?p.maturity:'';$('fCoupon').value=p&&p.coupon>0?fmtIn(p.coupon):'';$('fFreq').value=String(p&&p.freq||1);
   $('fErr').hidden=true;
   $('fSearch').value='';$('searchRes').replaceChildren();$('searchMsg').textContent='';
   syncForm();
@@ -1959,7 +2206,7 @@ function onSubmit(ev){
     if(isObl&&priceRaw!=='')price=price/100;
     priceAt=old&&old.price===price&&old.priceAt&&!old.auto?old.priceAt:new Date().toISOString();
   }
-  var rec={nominal:isObl||undefined,maturity:isObl&&mat?mat:undefined,coupon:isObl&&cpn>=0?cpn:undefined,id:editingId||newId(),env:env,name:name,ref:ref,qty:qty,cost:cost,price:price,priceAt:priceAt,auto:auto,
+  var rec={nominal:isObl||undefined,maturity:isObl&&mat?mat:undefined,coupon:isObl&&cpn>=0?cpn:undefined,freq:isObl&&cpn>0?Number($('fFreq').value)||1:undefined,id:editingId||newId(),env:env,name:name,ref:ref,qty:qty,cost:cost,price:price,priceAt:priceAt,auto:auto,
     goldKind:gold?gs.kind:undefined,coin:physique?gs.coin:undefined,fineG:physique?(coinOf(gs.coin).g||1):undefined,premium:physique?prem:undefined,
     createdAt:old&&old.createdAt?old.createdAt:today()};
   if(old)positions[positions.indexOf(old)]=rec;else positions.push(rec);
@@ -1996,7 +2243,7 @@ function cleanImport(raw){
     if(!(qty>0)||!(cost>=0))return;
     var price=Number(x.price);
     if(!(price>=0))price=cost/qty;
-    out.push(migrateObl({maturity:x.env==='obl'&&RE_DAY.test(x.maturity)?x.maturity:undefined,coupon:x.env==='obl'&&Number(x.coupon)>=0&&x.coupon!=null?Number(x.coupon):undefined,nominal:x.nominal===true||undefined,id:newId(),env:x.env,name:x.name.trim(),ref:typeof x.ref==='string'?x.ref.trim():'',qty:qty,cost:cost,price:price,
+    out.push(migrateObl({maturity:x.env==='obl'&&RE_DAY.test(x.maturity)?x.maturity:undefined,coupon:x.env==='obl'&&Number(x.coupon)>=0&&x.coupon!=null?Number(x.coupon):undefined,freq:x.env==='obl'&&[1,2,4,12].indexOf(Number(x.freq))>=0?Number(x.freq):undefined,nominal:x.nominal===true||undefined,id:newId(),env:x.env,name:x.name.trim(),ref:typeof x.ref==='string'?x.ref.trim():'',qty:qty,cost:cost,price:price,
       priceAt:typeof x.priceAt==='string'?x.priceAt:null,auto:x.auto===true&&ENV[x.env].auto,
       goldKind:x.goldKind==='etf'||x.goldKind==='physique'?x.goldKind:undefined,coin:typeof x.coin==='string'?x.coin:undefined,
       fineG:Number(x.fineG)>0?Number(x.fineG):undefined,premium:isFinite(Number(x.premium))&&x.premium!=null?Number(x.premium):undefined,createdAt:today()}));
@@ -2185,9 +2432,9 @@ function changeCode(){
     return seal(k,JSON.parse(JSON.stringify(payload()))).then(function(rec){
       var prevRk=vaultRk;vaultRk=null;
       try{localStorage.setItem(LS_VAULT,vaultJson(saltB,rec))}catch(e){vaultRk=prevRk;throw e}
-      key=k;secret=n1;vaultSalt=saltB;recovered=false;
+      key=k;secret=n1;vaultSalt=saltB;recovered=false;latestBlob={salt:saltB,iv:rec.iv,data:rec.data};
     });
-  }).then(function(){
+  }).then(function(){return syncRekey()}).then(function(){
     ['cOld','cNew','cNew2'].forEach(function(i){$(i).value=''});
     recState();
     codeMsg('Code changé. Les copies exportées avant ce changement restent liées à l\'ancien code. L\'ancienne clé de récupération ne fonctionne plus : créez-en une nouvelle ci-dessous.');
@@ -2403,6 +2650,11 @@ function boot(){
   $('goalForm').addEventListener('submit',saveGoal);
   $('gCancel').addEventListener('click',function(){$('goalForm').hidden=true;renderGoals()});
   $('btnInstall').addEventListener('click',installNow);
+  $('btnSyncOn').addEventListener('click',syncEnable);
+  $('btnSyncNow').addEventListener('click',function(){setSyncState('Synchronisation…');syncDirty=true;syncPull().then(function(){return syncPush()})});
+  $('btnSyncOff').addEventListener('click',function(){syncOff(false)});
+  $('btnSyncWipe').addEventListener('click',function(){syncOff(true)});
+  $('btnRestore').addEventListener('click',restoreRemote);
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredInstall=e;renderInstall()});
   window.addEventListener('appinstalled',function(){deferredInstall=null;renderInstall()});
   renderInstall();
@@ -2454,6 +2706,7 @@ function boot(){
     if(document.hidden){hiddenAt=Date.now();return}
     if(unlocked&&hiddenAt&&Date.now()-hiddenAt>AWAY_MS){showLock();return}
     if(unlocked&&Date.now()-lastTry>REFRESH_MS)refresh(false);
+    if(unlocked&&syncOn&&!syncDirty&&!syncConflict)syncPull();
   });
   setInterval(function(){if(unlocked&&!document.hidden)refresh(false)},REFRESH_MS);
   try{hideAmounts=localStorage.getItem(LS_HIDE)==='1'}catch(e){}
